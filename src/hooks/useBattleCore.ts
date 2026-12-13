@@ -27,7 +27,6 @@ import type {
   BossTactic,
   CollectionPopupVm,
   EnemyVm,
-  MoveVm,
   WrongQuestionReviewVm,
   ScreenName,
   StarterVm,
@@ -47,10 +46,7 @@ import {
   localizeStarter,
 } from '../utils/contentLocalization.ts';
 
-import {
-  movePower,
-  bestEffectiveness,
-} from '../utils/damageCalc';
+import { movePower } from '../utils/damageCalc';
 import {
   getLevelMaxHp,
   getStarterMaxHp,
@@ -143,6 +139,8 @@ import {
 } from './battle/lifecycleActionDelegates.ts';
 import {
   clearSave,
+  type Checkpoint,
+  type LoadedSave,
 } from '../utils/savegame.ts';
 import { EXPEDITION_FLOORS, REGION_IDS, START_REGION, getExpedition, type ExpeditionId, type RegionId } from '../data/worldMap.ts';
 import {
@@ -186,8 +184,13 @@ export function useBattle() {
   const { achUnlocked, achPopup, tryUnlock, dismissAch } = useAchievements();
   const { encData, setEncData, updateEnc, updateEncDefeated } = useEncyclopedia();
   const { initSession, markQStart, logAns, endSession } = useSessionLog();
-  const { rand, randInt, chance, pickIndex, reseed } = useBattleRng();
-  const UI = useBattleUIState({ rand, randInt });
+  const { rand, randInt, chance, pickIndex, reseed: seedCombat } = useBattleRng();
+  const { rand: questionRand, reseed: seedQuestions } = useBattleRng();
+  const reseed = useCallback((seed: number) => {
+    seedCombat(seed);
+    seedQuestions(seed ^ 0x9e3779b9);
+  }, [seedCombat, seedQuestions]);
+  const UI = useBattleUIState();
   const [collectionPerks, setCollectionPerks] = useState<CollectionPerks>(() => getCollectionPerks(loadCollection()));
   const [collectionPopup, setCollectionPopup] = useState<CollectionPopupVm | null>(null);
   const [inventory, setInventory] = useState(() => loadInventory());
@@ -392,7 +395,7 @@ export function useBattle() {
   const sr = useBattleStateRef({
     enemy, enemySub, starter, allySub, eHp, eHpSub, pHp, pHpSub, pExp, pLvl, pStg,
     streak, passiveCount, charge, burnStack, tideStack, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, cursed,
-    mHits, mLvls, selIdx, phase, round, q,
+    mHits, mLvls, selIdx, phase, round, q, consecutiveWrong: battle.consecutiveWrong,
     screen, timedMode, battleMode, diffLevel,
     bossPhase, bossTurn, bossCharging, sealedMove, sealedTurns, shadowShieldCD, furyRegenUsed,
     tC, tW, maxStreak, defeated,
@@ -405,11 +408,16 @@ export function useBattle() {
   const pvpStoreRef = useBattleStateRef(pvpStore);
 
   const {
-    beginRun,
+    beginRun: beginSession,
     appendSessionEvent,
     endSessionOnce,
     appendQuitEventIfOpen,
   } = useBattleSessionLifecycle({ reseed, endSession });
+  const checkpoint = useRef<Checkpoint | null>(null);
+  const beginRun = useCallback((seed?: string | number | null) => {
+    checkpoint.current = null;
+    beginSession(seed);
+  }, [beginSession]);
 
   const getPlayerMaxHp = useStableCallback((stageIdx: number = 0, levelOverride?: number): number => {
     const resolvedLevel = Number.isFinite(levelOverride)
@@ -427,10 +435,6 @@ export function useBattle() {
     [starter, mLvls],
   );
 
-  const dualEff = useCallback(
-    (move: MoveVm) => bestEffectiveness(move, enemy),
-    [enemy],
-  );
   const getCollectionDamageScale = useCallback((attackType: string) => {
     const normalizedType = String(attackType || '');
     const allBonus = Number(collectionPerks.allDamageBonus || 0);
@@ -450,7 +454,7 @@ export function useBattle() {
     () => (sr.current.battleMode === 'pvp' ? null : playerProfileRef.current?.grade ?? null),
   );
   const genBattleQuestion = useGenBattleQuestion({
-    rand, recentQuestionDisplaysRef, prepareLearningQuestion, getGrade: getQuestionGrade,
+    rand: questionRand, recentQuestionDisplaysRef, prepareLearningQuestion, getGrade: getQuestionGrade,
   });
 
   // ──── Safe timeout (cancelled on async-gate change or unmount) ────
@@ -590,7 +594,8 @@ export function useBattle() {
   });
   const endSessionImpl = useCallback((isCompleted: boolean, reasonOverride: string | null = null) => {
     const ctx = endSessionContextRef.current;
-    clearSave(); // Wipe mid-run save on any session end (victory, KO, quit)
+    clearSave(checkpoint.current);
+    checkpoint.current = null;
     if (!isCompleted) {
       ctx.settleRunAsFailed(ctx.sr.current?.defeated || 0);
     }
@@ -655,7 +660,7 @@ export function useBattle() {
     pickIndex,
     getCampaignNodeMeta,
   });
-  const startBattleImpl = useCallback((idx: number, roster?: EnemyVm[]) => {
+  const startBattleImpl = useCallback((idx: number, roster?: EnemyVm[], restored?: LoadedSave) => {
     const ctx = startBattleContextRef.current;
     runBattleStart({
       idx,
@@ -663,11 +668,12 @@ export function useBattle() {
       invalidateAsyncWork: ctx.invalidateAsyncWork,
       clearTimer: ctx.clearTimer,
       startBattleSharedArgsInput: {
-        sr: ctx.sr,
+        // The restored mode and party have not committed to React yet.
+        sr: restored ? { current: restored } : ctx.sr,
         enemies: ctx.enemies,
         locale: ctx.locale,
         fallbackBattleMode: ctx.battleMode,
-        starter: ctx.starter,
+        starter: restored?.starter ?? ctx.starter,
         t: ctx.t,
         sceneNames: SCENE_NAMES,
         localizeEnemy,
@@ -1048,6 +1054,7 @@ export function useBattle() {
 
   const getExpeditionRun = useCallback(() => expeditionRunRef.current, [expeditionRunRef]);
   const { startBattleWithSave, saveMidRun, resumeFromSave } = useBattleSaveFlow({
+    checkpoint,
     battleMode,
     hasChallengeRun,
     starter,
@@ -1241,12 +1248,16 @@ export function useBattle() {
 
   // Leave the map mid-expedition: keep the save (resume from the title) but close the learning session.
   const pauseExpeditionContextRef = useBattleStateRef({
+    saveMidRun,
+    getExpeditionRun,
     sr,
     endSessionOnce,
     setScreen,
   });
   const pauseExpeditionImpl = useCallback(() => {
     const ctx = pauseExpeditionContextRef.current;
+    const run = ctx.getExpeditionRun();
+    if (!run?.atMap || !ctx.saveMidRun(run.path.length, expeditionRoster(run))) return false;
     runEndSessionController({
       sr: ctx.sr,
       endSessionOnce: ctx.endSessionOnce,
@@ -1254,6 +1265,7 @@ export function useBattle() {
       reasonOverride: 'map_pause',
     });
     ctx.setScreen('title');
+    return true;
   }, [pauseExpeditionContextRef]);
   const pauseExpedition = useStableCallback(pauseExpeditionImpl);
 
@@ -1509,9 +1521,9 @@ export function useBattle() {
   const view = useMemo(() => buildUseBattleView({
     timerSubscribe: subscribeTimerLeft,
     getTimerLeft,
-    getPow, dualEff,
+    getPow,
     sfx,
-  }), [subscribeTimerLeft, getTimerLeft, getPow, dualEff]);
+  }), [subscribeTimerLeft, getTimerLeft, getPow]);
 
   const publicApi = buildUseBattlePublicApi({
     state,

@@ -21,6 +21,9 @@ export const DROP_TABLES: Record<string, string[]> = {
   candy_monster: ['🍬', '🧪'],
   colorful_butterfly: ['🌿', '🍬'],
   limit_knight: ['⭐', '🧪'],
+  divergence_demon: ['🔥', '💎'],
+  manifold_demon: ['🛡️', '🧪'],
+  nullity_demon: ['💎', '🍬'],
   topology_knight: ['🛡️', '🍬'],
   algebra_knight: ['💎', '🍬'],
   blue_butterfly: ['💧', '🍬'],
@@ -58,6 +61,15 @@ export type WeightedDropTable = {
 };
 
 export const WEIGHTED_DROP_TABLES: Record<string, WeightedDropTable> = {
+  divergence_demon: { entries: [
+    { emoji: '🔥', weight: 70, rarity: 'rare' }, { emoji: '💎', weight: 30, rarity: 'epic' },
+  ] },
+  manifold_demon: { entries: [
+    { emoji: '🛡️', weight: 50, rarity: 'rare' }, { emoji: '🧪', weight: 50, rarity: 'rare' },
+  ] },
+  nullity_demon: { entries: [
+    { emoji: '💎', weight: 30, rarity: 'epic' }, { emoji: '🍬', weight: 70, rarity: 'common' },
+  ] },
   limit_knight: { entries: [
     { emoji: '⭐', weight: 35, rarity: 'rare' }, { emoji: '🧪', weight: 65, rarity: 'rare' },
   ] },

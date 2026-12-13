@@ -143,7 +143,9 @@ export function isSerialExpeditionRun(value: unknown): value is SerialExpedition
     && Array.isArray(floor.options)
     && floor.options.length >= 1 && floor.options.length <= (value.lanes as unknown[]).length
     && floor.options.every((option) => isRouteOption(option) && (!option.sideRouteId || (getSideRoute(option.sideRouteId)?.floors.includes(index)
-      && getSideRoute(option.sideRouteId)?.region === option.region && option.kind !== 'spring' && option.tier !== 'boss'))));
+      && getSideRoute(option.sideRouteId)?.region === option.region
+      && (!getSideRoute(option.sideRouteId)?.expeditions || getSideRoute(option.sideRouteId)?.expeditions?.includes(value.expeditionId as ExpeditionId))
+      && option.kind !== 'spring' && option.tier !== 'boss'))));
   if (!floorsOk) return false;
   if (!value.lanes.every((lane) => Array.isArray(lane) && lane.length === EXPEDITION_FLOORS)) return false;
   const path = value.path as unknown[];

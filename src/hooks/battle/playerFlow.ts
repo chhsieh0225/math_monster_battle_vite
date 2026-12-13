@@ -1,13 +1,7 @@
-import { createEnemySkillState, getEnemySkill, enemySkillNameKey, canDisruptEnemySkill, type EnemySkillState } from '../../data/enemySkills.ts';
-import {
-  HITS_PER_LVL,
-  MAX_MOVE_LVL,
-  POWER_CAPS,
-} from '../../data/constants.ts';
+import { enemySkillNameKey, type EnemySkillState } from '../../data/enemySkills.ts';
+import { MAX_MOVE_LVL } from '../../data/constants.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
-import { BOSS_IDS } from '../../data/monsterConfigs.ts';
-import { canVaryPersonalityMoves, createEnemyBehaviorState, personalityMoveKey, planPersonalityHit, type EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
-import { bestAttackType, freezeChance } from '../../utils/damageCalc.ts';
+import type { EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp, getStarterStageIdx } from '../../utils/playerHp.ts';
 import {
   createAttackImpact,
@@ -17,18 +11,15 @@ import {
   getPlayerSkillMotion,
   getSignatureCastAnimation,
 } from '../../utils/effectTiming.ts';
-import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
-import { canChooseBossTactic, getBossTacticProfile } from '../../utils/turnFlow.ts';
 import type { AchievementId } from '../../types/game';
 import type { AttackEffectVm, BattleAnimationSetter, BossTactic } from '../../types/battle';
 import { effectOrchestrator } from './effectOrchestrator.ts';
 import { fxt } from './battleFxTargets.ts';
 import { isBattleActiveState, scheduleIfBattleActive } from './menuResetGuard.ts';
-import { resolvePlayerStrike, resolveRiskySelfDamage } from './turnResolver.ts';
+import { planPlayerImpact, resolveRiskySelfDamage } from './turnResolver.ts';
 import { TYPE_EMOJI } from '../../data/elementEmoji.ts';
 import { isCoopBattleMode } from './coopFlow.ts';
 import { getCharacterSkillId } from '../../utils/skillPresentation.ts';
-import { getFireTactic, planFireTactic, planElementTactic, planNatureTactic, getShadowWard, getShadowWardMax, hitShadowWard } from '../../utils/combatTactics.ts';
 
 const ENCOURAGE_THRESHOLD = 3;
 
@@ -63,6 +54,7 @@ type BattleEnemy = {
   trait?: string;
   maxHp: number;
   mType?: string;
+  mType2?: string;
   personality?: {
     id?: string;
     incomingDamageScale?: number;
@@ -95,6 +87,7 @@ type BattleRuntimeState = {
   enemy: BattleEnemy | null;
   cursed: boolean;
   bossPhase: number;
+  bossTurn?: number;
   bossCharging: boolean;
   shadowShieldCD: number;
   furyRegenUsed: boolean;
@@ -157,6 +150,7 @@ type RunPlayerAnswerArgs = {
   sr: StateRef;
   safeTo: SafeTo;
   chance: ChanceFn;
+  rand: () => number;
   sfx: {
     play: (name: string) => void;
     playMove?: (type: string, idx?: number) => void;
@@ -212,7 +206,7 @@ type RunPlayerAnswerArgs = {
 };
 
 type ApplyDamageArgs = {
-  state: BattleRuntimeState;
+  baseHp: number;
   damage: number;
   popupText?: string | null;
   color?: string;
@@ -250,9 +244,6 @@ type ApplyPostHitResolutionPlanArgs = {
   doEnemyTurn: () => void;
 };
 
-const HITS_PER_LVL_N = HITS_PER_LVL;
-const MAX_MOVE_LVL_N = MAX_MOVE_LVL;
-const POWER_CAPS_N = POWER_CAPS;
 const TRAIT_BALANCE = BALANCE_CONFIG.traits;
 
 const HIT_ANIMS: Record<string, string> = {
@@ -353,6 +344,7 @@ export function runPlayerAnswer({
   attackerSlot = 'main',
   sr,
   safeTo,
+  rand,
   chance,
   sfx,
   setFb,
@@ -410,7 +402,7 @@ export function runPlayerAnswer({
   if (!isBattleActiveState(s)) return;
   if (s.selIdx == null || !s.enemy) return;
   const moveIdx = s.selIdx;
-  const canVary = canVaryPersonalityMoves(starter.moves, s.sealedMove, (s.charge ?? 0) >= 3);
+  const enemy = s.enemy;
   const bossTactic = s.q?.bossTactic;
   const skillId = getCharacterSkillId(starter.id, moveIdx);
   const motion = getPlayerSkillMotion(skillId, s.battleMode);
@@ -452,20 +444,7 @@ export function runPlayerAnswer({
       : getLevelMaxHp(state.pLvl || 1, state.pStg || 0)
   );
 
-  const healAttacker = (heal: number): number => {
-    const maxHp = getAttackerMaxHp(sr.current);
-    const actual = Math.max(0, Math.min(heal, maxHp - getAttackerHp(sr.current)));
-    if (actual === 0) return 0;
-    if (isSubAttacker && typeof setPHpSub === 'function') {
-      setPHpSub((h) => Math.min(h + actual, maxHp));
-    } else {
-      setPHp((h) => Math.min(h + actual, maxHp));
-    }
-    return actual;
-  };
-
-  const applyDamageToAttacker = ({ state, damage, popupText = null, color = '#ef4444' }: ApplyDamageArgs): number => {
-    const baseHp = getAttackerHp(state);
+  const applyDamageToAttacker = ({ baseHp, damage, popupText = null, color = '#ef4444' }: ApplyDamageArgs): number => {
     const nextHp = Math.max(0, baseHp - damage);
     if (isSubAttacker && typeof setPHpSub === 'function') {
       setPHpSub(nextHp);
@@ -521,24 +500,29 @@ export function runPlayerAnswer({
     if (ns >= TRAIT_BALANCE.player.streaks.unlock5) tryUnlock('streak_5');
     if (ns >= TRAIT_BALANCE.player.streaks.unlock10) tryUnlock('streak_10');
 
+    const attackerHp = getAttackerHp(s);
+    const attackerMaxHp = getAttackerMaxHp(s);
+    const plan = planPlayerImpact({
+      move, starter, enemy, state: s, moveIdx, moveLvl: s.mLvls[moveIdx], hits: s.mHits[moveIdx],
+      streak: ns, stageBonus: isSubAttacker ? getStarterStageIdx(s.allySub) : s.pStg,
+      cursed: s.cursed, starterType: starter.type, playerHp: attackerHp, attackerMaxHp,
+      bossPhase: s.bossPhase, getCollectionDamageScale, challengeDamageMult, challengeComboMult,
+      chance, random: rand,
+    });
+    const { strike } = plan;
+    const { eff, isFortress, wasCursed, isCrit, preview } = strike;
+    const vfxType = move.risky && move.type2 ? move.type2 : preview.attackType;
     const nh = [...s.mHits];
-    nh[moveIdx] += 1;
-    const cl = s.mLvls[moveIdx];
-    let didLvl = false;
-    if (nh[moveIdx] >= HITS_PER_LVL_N * cl && cl < MAX_MOVE_LVL_N) {
-      const np2 = move.basePower + cl * move.growth;
-      if (np2 <= POWER_CAPS_N[moveIdx]) {
-        const nl = [...s.mLvls];
-        nl[moveIdx] += 1;
-        setMLvls(nl);
-        didLvl = true;
-        nh[moveIdx] = 0;
-        setMLvlUp(moveIdx);
-        safeToIfBattleActive(() => setMLvlUp(null), 2000);
-        sfx.play('levelUp');
-        if (nl[moveIdx] >= MAX_MOVE_LVL_N) tryUnlock('move_max');
-        if (nl.every((v) => v >= MAX_MOVE_LVL_N)) tryUnlock('all_moves_max');
-      }
+    nh[moveIdx] = preview.nextHits;
+    if (preview.levelsUp) {
+      const nl = [...s.mLvls];
+      nl[moveIdx] = preview.hitLevel;
+      setMLvls(nl);
+      setMLvlUp(moveIdx);
+      safeToIfBattleActive(() => setMLvlUp(null), 2000);
+      sfx.play('levelUp');
+      if (preview.hitLevel >= MAX_MOVE_LVL) tryUnlock('move_max');
+      if (nl.every((v) => v >= MAX_MOVE_LVL)) tryUnlock('all_moves_max');
     }
     setMHits(nh);
 
@@ -551,15 +535,7 @@ export function runPlayerAnswer({
       releaseDelay: motion?.releaseMs,
       onReady: () => {
         if (!isBattleActive()) return;
-        const s2 = sr.current;
-        const dmgType = bestAttackType(move, s2.enemy);
-        const vfxType = move.risky && move.type2 ? move.type2 : dmgType;
-        const collectionDamageScale = Math.max(1, getCollectionDamageScale?.(dmgType) ?? 1);
-
-        const effectMeta = {
-          idx: moveIdx,
-          lvl: s2.mLvls[moveIdx],
-        };
+        const effectMeta = { idx: moveIdx, lvl: preview.hitLevel };
         const effectTimeline = {
           hitDelay: motion?.flightMs ?? getAttackEffectHitDelay(vfxType),
           clearDelay: getAttackEffectClearDelay(effectMeta),
@@ -574,41 +550,12 @@ export function runPlayerAnswer({
         if (typeof sfx.playMove === 'function') sfx.playMove(vfxType, effectMeta.idx);
         else sfx.play(vfxType);
 
-        safeToIfBattleActive(() => {
-          const s3 = sr.current;
-          if (!s3.enemy) {
+        const onHit = () => {
+          if (sr.current.enemy !== enemy) {
             setAtkEffect(null);
             return;
           }
-          const strike = resolvePlayerStrike({
-            move,
-            enemy: s3.enemy,
-            moveIdx,
-            moveLvl: s3.mLvls[moveIdx],
-            didLevel: didLvl,
-            maxPower: POWER_CAPS_N[moveIdx],
-            streak: ns,
-            stageBonus: isSubAttacker ? getStarterStageIdx(s3.allySub) : s3.pStg,
-            cursed: s3.cursed,
-            starterType: starter.type,
-            playerHp: getAttackerHp(s3),
-            attackerMaxHp: getAttackerMaxHp(s3),
-            bossPhase: s3.bossPhase,
-            collectionDamageScale,
-            challengeDamageMult,
-            challengeComboMult,
-            chance,
-          });
-          const {
-            eff,
-            isFortress,
-            wasCursed,
-            isCrit,
-            dmg,
-          } = strike;
-
-          const isPhantom = s3.enemy.trait === 'phantom' && chance(TRAIT_BALANCE.player.phantomDodgeChance);
-          if (isPhantom) {
+          if (plan.outcome === 'miss') {
             setAtkEffect({ ...attackEffect, impact: createAttackImpact('miss') });
             setEAnim('dodgeSlide 0.9s ease');
             setEffMsg({ text: tr(t, 'battle.effect.phantomDodge', '👻 Phantom Dodge!'), color: '#c084fc' });
@@ -635,7 +582,7 @@ export function runPlayerAnswer({
           } else if (isFortress) {
             setEffMsg({ text: tr(t, 'battle.effect.fortressGuard', '🛡️ Fortress reduced damage!'), color: '#94a3b8' });
             safeToIfBattleActive(() => setEffMsg(null), 1500);
-          } else if (starter.type === 'light' && getAttackerHp(s3) < getAttackerMaxHp(s3) * TRAIT_BALANCE.player.lightCourageHpThreshold) {
+          } else if (starter.type === 'light' && attackerHp < attackerMaxHp * TRAIT_BALANCE.player.lightCourageHpThreshold) {
             setEffMsg({ text: tr(t, 'battle.effect.lightCourage', '🦁 Courage Heart! ATK↑'), color: '#f59e0b' });
             safeToIfBattleActive(() => setEffMsg(null), 1500);
           } else if (eff > 1) {
@@ -648,22 +595,14 @@ export function runPlayerAnswer({
             safeToIfBattleActive(() => setEffMsg(null), 1500);
           }
 
-          const wasBossCharging = canChooseBossTactic({
-            battleMode: s3.battleMode,
-            enemyId: s3.enemy.id,
-            bossCharging: s3.bossCharging,
-          });
-          const tacticProfile = getBossTacticProfile(wasBossCharging ? bossTactic : undefined);
-          const fireTactic = getFireTactic(starter.id, s3.battleMode, moveIdx);
-          const hadOpening = Boolean(s3.enemyExposed);
-          const tactics = planFireTactic(fireTactic, s3.burnStack, hadOpening);
-          const elementTactic = planElementTactic(starter.id, s3.battleMode, moveIdx, s3.tideStack, s3.staticStack);
-          const nature = planNatureTactic(starter.id, s3.battleMode, moveIdx, s3.mLvls[moveIdx], hadOpening, s3.shattered);
-          const attackerHpAtContact = getAttackerHp(s3);
-          let healedAtContact = 0;
-          const tacticalDmg = Math.max(1, Math.round(
-            (dmg * tactics.damageScale * (elementTactic?.powerScale ?? nature?.powerScale ?? 1) + tactics.bonusDamage + (elementTactic?.bonusDamage ?? 0)) * tacticProfile.damageScale,
-          ));
+          const {
+            wasBossCharging, counterDmg, reflectDmg, fireTactic, tactics, elementTactic, nature, hadOpening,
+            ward, nextWard, parried, personalityHit, behavior, field, fieldHit, fieldHeal, innateHeal,
+            prepared, skillState, shatterDmg, burn, burnDmg, staticDmg, nextStatic,
+            willFreeze, markFrost, furyHeal, afterHp,
+          } = (sr.current.bossCharging && plan.charged) || plan.normal;
+          const appliedHitDmg = fieldHit.damage;
+          const healedAtContact = fieldHeal + innateHeal;
           if (wasBossCharging) {
             setBossCharging(false);
             const interruptText = bossTactic === 'guarded'
@@ -672,14 +611,11 @@ export function runPlayerAnswer({
             safeToIfBattleActive(() => addD(interruptText, fxt().enemyAbove.x, fxt().enemyAbove.y, '#fbbf24'), 400);
           }
 
-          const runChargeCounter = (baseDamage: number): boolean => {
-            if (!wasBossCharging) return false;
-            const counterRatio = Math.max(0, tacticProfile.counterRatio);
-            if (counterRatio <= 0 || baseDamage <= 0) return false;
-            const counterDmg = Math.max(1, Math.round(baseDamage * counterRatio));
+          const runChargeCounter = (): boolean => {
+            if (!counterDmg) return false;
             // React batches the heal and counter; the ref can still hold pre-heal HP.
             const nextAttackerHp = applyDamageToAttacker({
-              state: { ...s3, [isSubAttacker ? 'pHpSub' : 'pHp']: attackerHpAtContact + healedAtContact },
+              baseHp: attackerHp + healedAtContact,
               damage: counterDmg,
               popupText: `⚠️-${counterDmg}`,
               color: '#fb923c',
@@ -697,12 +633,8 @@ export function runPlayerAnswer({
             return false;
           };
 
-          let finalDmg = tacticalDmg;
-          const ward = getShadowWard(s3.enemy.id, s3.battleMode, s3.shadowShieldCD, s3.eHp, s3.enemy.maxHp);
-          if (ward) {
-            const nextWard = hitShadowWard(ward, elementTactic?.wardBreak ?? nature?.wardBreak ?? tactics.wardBreak);
-            if (!ward.open) setShadowShieldCD(nextWard);
-            finalDmg = Math.max(1, Math.round(finalDmg * ward.damageScale));
+          if (ward && nextWard !== null) {
+            setShadowShieldCD(nextWard);
             sfx.play(ward.open || nextWard === 0 ? 'effective' : 'specDef');
             setEffMsg({ text: tr(t, ward.open ? 'battle.ward.strike' : nextWard === 0 ? 'battle.ward.break' : 'battle.ward.chip',
               ward.open ? 'Opening exploited!' : nextWard === 0 ? 'Ward broken! Next answer attack is empowered.' : 'Ward cracked: {layers} left',
@@ -710,32 +642,14 @@ export function runPlayerAnswer({
             safeToIfBattleActive(() => setEffMsg(null), 1500);
           }
 
-          // Sword God parry: 50% chance to halve incoming damage
-          if (s3.enemy.id === 'boss_sword_god' && chance(TRAIT_BALANCE.boss.swordParryChance)) {
-            finalDmg = Math.max(1, Math.round(tacticalDmg * TRAIT_BALANCE.boss.swordParryScale));
+          if (parried) {
             sfx.play('specDef');
             setEffMsg({ text: tr(t, 'battle.effect.swordParry', '⚔️ Sword Parry! Damage halved!'), color: '#94a3b8' });
             safeToIfBattleActive(() => setEffMsg(null), 1500);
             addD(tr(t, 'battle.tag.parry', '⚔️PARRY'), fxt().enemyAbove.x, fxt().enemyAbove.y, '#94a3b8');
           }
 
-          // personality.incomingDamageScale is pre-clamped [0.75, 1.35]
-          // by applyEnemyPersonality — no redundant clamp needed here.
-          const personalityIncomingScale =
-            s3.enemy.personality?.incomingDamageScale ?? 1;
-          if (personalityIncomingScale !== 1) {
-            finalDmg = Math.max(1, Math.round(finalDmg * personalityIncomingScale));
-          }
-
-          // Only a landed, manually selected hit advances personality tactics.
-          // Wrong answers, phantom misses, DoT and automatic support never consume them.
-          const behavior = s3.enemyBehavior ?? createEnemyBehaviorState();
-          const personalityHit = planPersonalityHit({
-            enemy: s3.enemy, hp: s3.eHp, state: behavior.main, battleMode: s3.battleMode,
-            moveKey: personalityMoveKey(starter, moveIdx), moveName: move.name, canVary,
-          });
           if (personalityHit) {
-            finalDmg = Math.max(1, Math.round(finalDmg * personalityHit.damageScale));
             const next = { ...behavior, main: personalityHit.next };
             sr.current = { ...sr.current, enemyBehavior: next };
             setEnemyBehavior(next);
@@ -746,31 +660,25 @@ export function runPlayerAnswer({
             }
           }
 
-          const appliedHitDmg = applyBossDamageReduction(finalDmg, s3.enemy.id);
-          const skillState = s3.enemySkillState ?? createEnemySkillState();
-          if (appliedHitDmg > 0 && canDisruptEnemySkill(s3.enemy, skillState.main, moveIdx, eff, s3.battleMode)) {
+          if (field && (fieldHit.delta !== 0 || fieldHeal > 0 || fieldHit.response === 'shelter')) {
+            const point = isSubAttacker ? fxt().playerSub : fxt().playerMain;
+            const key = fieldHeal > 0 ? 'heal' : fieldHit.response;
+            const text = tr(t, `battle.field.feedback.${key}`, key, { amount: fieldHeal || Math.abs(fieldHit.delta) });
+            safeToIfBattleActive(() => addD(text, point.x, point.y - 24, field.accent), 180);
+          }
+          if (prepared) {
             const next = { ...skillState, main: { ...skillState.main, disrupted: true } };
             sr.current = { ...sr.current, enemySkillState: next };
             setEnemySkillState(next);
-            const prepared = getEnemySkill(s3.enemy, skillState.main.turn);
             safeToIfBattleActive(() => addD(tr(t, 'battle.enemySkill.disrupted', '{move} disrupted!', {
               move: tr(t, enemySkillNameKey(prepared), prepared.name),
             }), fxt().enemyAbove.x, fxt().enemyAbove.y, '#67e8f9'), 340);
           }
 
-          // Mirror consumes frost for control instead of also receiving shatter damage.
-          let shatterDmg = 0;
-          const shatterScale = nature?.shatterScale ?? 1;
-          if (s3.shattered && shatterScale > 0) {
-            const rawShatter = Math.min(
-              Math.round(appliedHitDmg * TRAIT_BALANCE.player.iceShatterBonusRatio * shatterScale),
-              Math.round(TRAIT_BALANCE.player.iceShatterBonusCap * shatterScale),
-            );
-            shatterDmg = applyBossDamageReduction(rawShatter, s3.enemy.id);
+          if (shatterDmg > 0) {
             safeToIfBattleActive(() => addD(tr(t, 'battle.tag.shatter', '💎Shatter'), fxt().enemyAbove.x, fxt().enemyAbove.y, '#22d3ee'), 400);
           }
-          let afterHp = Math.max(0, s3.eHp - appliedHitDmg - shatterDmg);
-          if (s3.shattered || nature?.kind === 'tiger') setShattered(Boolean(nature?.nextShattered && afterHp > 0));
+          if (s.shattered || nature?.kind === 'tiger' || markFrost) setShattered(markFrost);
           if (nature?.nextShattered && afterHp > 0) safeToIfBattleActive(() => addD(tr(t, 'battle.tactics.frost', 'Frost marked'),
             fxt().enemyAbove.x, fxt().enemyAbove.y, '#67e8f9'), 220);
 
@@ -782,84 +690,46 @@ export function runPlayerAnswer({
               { stacks: tactics.consumedStacks || tactics.nextBurn }), fxt().enemyAbove.x, fxt().enemyAbove.y,
               event === 'breach' || event === 'exploit' ? '#fbbf24' : '#fb923c'), 220);
           }
-          let newBurn = fireTactic ? tactics.nextBurn : s3.burnStack;
           if (elementTactic) {
             const { kind, next, spent, added, dischargeDamage } = elementTactic;
             if (kind === 'water') setTideStack(next);
-            else setStaticStack(next);
             if (added > 0 || spent > 0) safeToIfBattleActive(() => addD(tr(t, `battle.tactics.${kind}.${dischargeDamage > 0 ? 'discharge' : spent > 0 ? 'spent' : 'built'}`,
               spent > 0 ? 'Spent {stacks}' : 'Stored {stacks}', { stacks: spent || next }),
               fxt().enemyAbove.x, fxt().enemyAbove.y, kind === 'water' ? '#38bdf8' : '#facc15'), 220);
           }
-          if (fireTactic) setBurnStack(newBurn);
-          if (starter.type === 'fire' && afterHp > 0) {
-            if (!fireTactic) {
-              newBurn = Math.min(s3.burnStack + 1, TRAIT_BALANCE.player.burnMaxStacks);
-              setBurnStack(newBurn);
-            }
-            const burnRawDmg = newBurn * TRAIT_BALANCE.player.burnPerStackDamage;
-            const burnDmg = applyBossDamageReduction(burnRawDmg, s3.enemy.id);
-            afterHp = Math.max(0, afterHp - burnDmg);
-            if (burnDmg > 0) safeToIfBattleActive(() => addD(`🔥-${burnDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#f97316'), 500);
+          if (burn !== null) setBurnStack(burn);
+          if (burnDmg > 0) safeToIfBattleActive(() => addD(`🔥-${burnDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#f97316'), 500);
+          if (healedAtContact > 0) {
+            const setHp = isSubAttacker && setPHpSub ? setPHpSub : setPHp;
+            setHp(attackerHp + healedAtContact);
           }
-
-          if (starter.type === 'grass') {
-            healedAtContact = healAttacker(nature?.heal ?? TRAIT_BALANCE.player.grassHealPerMoveLevel * s3.mLvls[moveIdx]);
-            if (healedAtContact > 0) {
-              sfx.play('heal');
-              safeToIfBattleActive(() => addD(`+${healedAtContact}`, isSubAttacker ? fxt().playerSub.x : fxt().playerMain.x - 10, isSubAttacker ? fxt().playerSub.y : fxt().playerMain.y - 5, '#22c55e'), 500);
-            }
+          if (innateHeal > 0) {
+            sfx.play('heal');
+            safeToIfBattleActive(() => addD(`+${innateHeal}`, isSubAttacker ? fxt().playerSub.x : fxt().playerMain.x - 10, isSubAttacker ? fxt().playerSub.y : fxt().playerMain.y - 5, '#22c55e'), 500);
           }
-
-          let willFreeze = false;
-          if ((starter.type === 'water' || starter.type === 'ice') && afterHp > 0) {
-            const isIce = starter.type === 'ice';
-            if (elementTactic?.guaranteedFreeze || nature?.guaranteedFreeze
-              || ((nature?.allowFreezeRoll ?? true) && chance(freezeChance(s3.mLvls[moveIdx], isIce && move.risky)))) {
-              willFreeze = true;
-              setFrozen(true);
-              frozenR.current = true;
-              if (isIce && nature?.kind !== 'tiger') setShattered(true);
-              sfx.play('freeze');
-              safeToIfBattleActive(() => addD(tr(t, 'battle.tag.freeze', '❄️Frozen'), fxt().enemyMain.x, fxt().enemyMain.y, '#38bdf8'), 600);
-            }
+          if (willFreeze) {
+            setFrozen(true);
+            frozenR.current = true;
+            sfx.play('freeze');
+            safeToIfBattleActive(() => addD(tr(t, 'battle.tag.freeze', '❄️Frozen'), fxt().enemyMain.x, fxt().enemyMain.y, '#38bdf8'), 600);
           }
-
-          if (starter.type === 'electric' && afterHp > 0) {
-            const newStatic = elementTactic?.next ?? Math.min(s3.staticStack + 1, TRAIT_BALANCE.player.staticMaxStacks);
-            if (!elementTactic) setStaticStack(newStatic);
-            const staticRawDmg = elementTactic?.dischargeDamage
-              ?? (newStatic >= TRAIT_BALANCE.player.staticMaxStacks ? TRAIT_BALANCE.player.staticDischargeDamage : 0);
-            if (staticRawDmg > 0) {
-              const staticDmg = applyBossDamageReduction(staticRawDmg, s3.enemy.id);
-              afterHp = Math.max(0, afterHp - staticDmg);
-              if (!elementTactic) setStaticStack(0);
-              sfx.play('staticDischarge');
-              safeToIfBattleActive(() => addD(`⚡-${staticDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#fbbf24'), 500);
-            }
+          if (nextStatic !== null) setStaticStack(nextStatic);
+          if (staticDmg > 0) {
+            sfx.play('staticDischarge');
+            safeToIfBattleActive(() => addD(`⚡-${staticDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#fbbf24'), 500);
           }
-
-          // Crazy Dragon fury regen: one-time 15% HP heal when HP drops below 30%
-          if (
-            s3.enemy.id === 'boss_crazy_dragon'
-            && !s3.furyRegenUsed
-            && afterHp > 0
-            && afterHp < s3.enemy.maxHp * TRAIT_BALANCE.boss.furyRegenThreshold
-          ) {
-            const healAmt = Math.round(s3.enemy.maxHp * TRAIT_BALANCE.boss.furyRegenHealRatio);
-            afterHp = Math.min(afterHp + healAmt, s3.enemy.maxHp);
+          if (furyHeal > 0) {
             setFuryRegenUsed(true);
             sfx.play('heal');
             safeToIfBattleActive(() => {
-              addD(`+${healAmt}`, fxt().enemyAbove.x, fxt().enemyAbove.y, '#ef4444');
+              addD(`+${furyHeal}`, fxt().enemyAbove.x, fxt().enemyAbove.y, '#ef4444');
               setEffMsg({ text: tr(t, 'battle.effect.furyRegen', '🐉 Fury Regen! The dragon recovers!'), color: '#dc2626' });
               safeToIfBattleActive(() => setEffMsg(null), 1500);
             }, 600);
           }
 
-          if (ward?.open) setShadowShieldCD(getShadowWardMax(afterHp, s3.enemy.maxHp));
           setEHp(afterHp);
-          setAtkEffect({ ...attackEffect, impact: createAttackImpact(isCrit ? 'critical' : 'hit') });
+          setAtkEffect({ ...attackEffect, impact: createAttackImpact(plan.outcome) });
           sfx.play(impactSound);
           if (impactSound === 'effective' || impactSound === 'resist') sfx.play('hit');
           setEAnim(HIT_ANIMS[vfxType] || 'enemyHit 0.5s ease');
@@ -879,41 +749,38 @@ export function runPlayerAnswer({
             setAtkEffect(null);
           }, effectTimeline.clearDelay);
 
-          const chargeCounterKo = runChargeCounter(appliedHitDmg);
-          if (chargeCounterKo) return;
+          if (runChargeCounter()) return;
 
-          if (s3.enemy.trait === 'counter' && afterHp > 0) {
-            const refDmg = Math.round(dmg * TRAIT_BALANCE.player.counterReflectRatio);
-            if (refDmg > 0) {
-              safeToIfBattleActive(() => {
-                const s4 = sr.current;
-                const nh4 = applyDamageToAttacker({
-                  state: s4,
-                  damage: refDmg,
-                  popupText: `🛡️-${refDmg}`,
-                  color: '#60a5fa',
-                });
-                setEffMsg({ text: tr(t, 'battle.effect.counterArmor', '🛡️ Counter Armor!'), color: '#60a5fa' });
-                safeToIfBattleActive(() => setEffMsg(null), 1500);
-                if (nh4 <= 0) {
-                  safeToIfBattleActive(() => {
-                    sfx.play('ko');
-                    resolveActiveKo(tr(t, 'battle.ko.counter', '{name} was knocked out by counter damage...', { name: attackerName }));
-                  }, 800);
-                }
-              }, 600);
-            }
+          if (reflectDmg > 0) {
+            const baseHp = attackerHp + healedAtContact - counterDmg;
+            safeToIfBattleActive(() => {
+              const remainingHp = applyDamageToAttacker({
+                baseHp,
+                damage: reflectDmg,
+                popupText: `🛡️-${reflectDmg}`,
+                color: '#60a5fa',
+              });
+              setEffMsg({ text: tr(t, 'battle.effect.counterArmor', '🛡️ Counter Armor!'), color: '#60a5fa' });
+              safeToIfBattleActive(() => setEffMsg(null), 1500);
+              if (remainingHp <= 0) {
+                safeToIfBattleActive(() => {
+                  sfx.play('ko');
+                  resolveActiveKo(tr(t, 'battle.ko.counter', '{name} was knocked out by counter damage...', { name: attackerName }));
+                }, 800);
+              }
+            }, 600);
+            if (baseHp <= reflectDmg) return;
           }
 
           const postHitPlan = buildPostHitResolutionPlan({
             enemyHpAfterHit: afterHp,
-            enemyMaxHp: s3.enemy.maxHp,
+            enemyMaxHp: enemy.maxHp,
             appliedHitDmg,
             nextDelayMs: effectTimeline.nextDelay,
             willFreeze,
             hasAllySupportRunner: Boolean(runAllySupportTurn),
             streak: ns,
-            isCoopMode: isCoopBattleMode(s3.battleMode),
+            isCoopMode: isCoopBattleMode(s.battleMode),
           });
           applyPostHitResolutionPlan({
             plan: postHitPlan,
@@ -924,7 +791,8 @@ export function runPlayerAnswer({
             handleFreeze,
             doEnemyTurn,
           });
-        }, effectTimeline.hitDelay);
+        };
+        effectOrchestrator.runAttackEffectTimeline({ safeTo: safeToIfBattleActive, ...effectTimeline, onHit });
       },
     });
     return;
@@ -950,11 +818,11 @@ export function runPlayerAnswer({
     if (move.risky) {
       const sd = resolveRiskySelfDamage({
         move,
-        moveLvl: s2.mLvls[moveIdx],
+        moveLvl: s.mLvls[moveIdx],
         moveIdx,
       });
       const nh2 = applyDamageToAttacker({
-        state: s2,
+        baseHp: getAttackerHp(s2),
         damage: sd,
       });
       const cwNow = sr.current.consecutiveWrong ?? 0;

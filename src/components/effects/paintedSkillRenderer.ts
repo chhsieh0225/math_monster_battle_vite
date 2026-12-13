@@ -98,11 +98,12 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
     atlases.delete(key); atlases.set(key, atlas);
     sprites.forEach((sprite) => { sprite.visible = false; }); root.visible = true;
     let cursor = 0;
-    const put = (tile: number, x: number, y: number, width: number, height: number, rotation = 0, alpha = 1, flip = 1) => {
+    const put = (tile: number, x: number, y: number, width: number, height: number, rotation = 0, alpha = 1, flip = 1, additive = false) => {
       if (cursor >= sprites.length || alpha <= .002 || width <= .01 || height <= .01) return;
       const sprite = sprites[cursor++]; sprite.texture = atlas.tiles[tile]; sprite.visible = true;
       sprite.position.set(x, y); sprite.width = width; sprite.height = height; sprite.scale.x = Math.abs(sprite.scale.x) * flip;
       sprite.rotation = rotation; sprite.alpha = clamp01(alpha);
+      sprite.blendMode = additive ? 'add' : 'normal';
     };
     if (drawSignatureSkill(clock, layout, put)) { app.render(); return; }
     if (drawChoreographedSkill(clock, layout, put)) { app.render(); return; }

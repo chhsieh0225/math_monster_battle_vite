@@ -12,6 +12,8 @@ export type SpriteTarget = {
   cy: number;
   /** Optional stable layout size for contact FX, not the animated DOM bounds. */
   size?: number;
+  /** Authored emission socket in arena coordinates, independent of impact center. */
+  emission?: { cx: number; cy: number };
 };
 
 type UseSpriteTargetsArgs = {

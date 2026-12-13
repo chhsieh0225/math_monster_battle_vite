@@ -6,6 +6,8 @@ import type { SkillPigment, SkillChoreography } from './skillChoreography.ts';
 import type { getEffectLighting } from './skillEffectModel.ts';
 import { paintIceTile } from './iceSkillArt.ts';
 import { paintSolarTile } from './solarSkill.ts';
+import { bakeGuardianRadiance, paintHolyForm } from './guardianSkillRadiance.ts';
+import { paintDarkDragonTile } from './darkDragonSkill.ts';
 
 type Brush = { paint: Paint; ink: string; light: string; finish?: SkillChoreography['finish'] };
 const TAU = Math.PI * 2;
@@ -286,6 +288,7 @@ function drawMaterial(ctx: CanvasRenderingContext2D, material: SkillPigment, fra
 }
 
 function drawActionForm(ctx: CanvasRenderingContext2D, plan: SkillChoreography, frame: number, b: Brush) {
+  if (paintHolyForm(ctx, plan, frame)) return;
   const { pigment, action } = plan;
   if (b.finish && pigment === 'stone') {
     if (action === 'orb') {
@@ -395,6 +398,11 @@ export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRec
     b.paint = ['#2d4352', '#86a6b1', '#d6e7e4']; b.ink = '#203442';
     b.light = b.finish === 'gilded' ? '#fff0c1' : '#f7fcf1';
   }
+  if (plan.radiance === 'integral') {
+    b.paint = ['#8e7549', '#d9b66b', '#f9eac0']; b.ink = '#655846'; b.light = '#fffbe9';
+  } else if (plan.radiance === 'axiom') {
+    b.paint = ['#496b89', '#92bad8', '#dfebde']; b.ink = '#364e65'; b.light = '#fff5d6';
+  }
   if (material === 'lightning') {
     b.paint = plan.action === 'chain' ? ['#433e56', '#9e8aaf', '#e7c979'] : ['#71674e', '#c2a256', '#f2d587'];
     b.ink = plan.action === 'chain' ? '#36334f' : '#655e47';
@@ -405,7 +413,9 @@ export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRec
     ctx.save(); ctx.beginPath(); ctx.rect(tile % 4 * 512, Math.floor(tile / 4) * 512, 512, 512); ctx.clip();
     ctx.translate(tile % 4 * 512 + 256, Math.floor(tile / 4) * 512 + 256);
     ctx.scale(2.26, 2.26); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (material === 'solar') {
+    if (material === 'umbral') {
+      paintDarkDragonTile(ctx, tile, plan.action, lighting === 'night');
+    } else if (material === 'solar') {
       paintSolarTile(ctx, tile, plan.action);
     } else if (material === 'ice') {
       paintIceTile(ctx, tile, plan.action);
@@ -452,5 +462,6 @@ export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRec
     }
     ctx.restore();
   }
+  if (plan.radiance) bakeGuardianRadiance(canvas, plan.radiance);
   return canvas;
 }

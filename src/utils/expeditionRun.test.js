@@ -110,12 +110,12 @@ test('expedition saves resume on the map or mid-battle with every route intact',
   assert.equal(writeSave(save(midBattle, 2)), true);
   assert.equal(loadSave()?.expedition?.atMap, false);
 
-  assert.equal(writeSave(save(atMap, 1)), true);
-  assert.equal(loadSave(), null, 'round and path must agree');
+  assert.equal(writeSave(save(atMap, 1)), false, 'round and path must agree');
+  assert.equal(loadSave()?.expedition?.atMap, false, 'bad writes retain the last good checkpoint');
   const broken = save(atMap, 2);
   broken.expedition.path = [0, 5];
-  assert.equal(writeSave(broken), true);
-  assert.equal(loadSave(), null, 'unknown lanes are rejected');
+  assert.equal(writeSave(broken), false, 'unknown lanes are rejected');
+  assert.equal(loadSave()?.expedition?.atMap, false);
   assert.equal(isSerialExpeditionRun({ ...save(atMap, 2).expedition, expeditionId: 'moon' }), false);
 });
 

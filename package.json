@@ -61,7 +61,7 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/*.cjs"
     ],
     "mac": {
       "category": "public.app-category.education-games",

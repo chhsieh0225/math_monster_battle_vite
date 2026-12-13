@@ -4,10 +4,35 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BattleMoveMenu } from './BattleMoveMenu.tsx';
 import { STARTERS } from '../../../data/starters.ts';
+import { MONSTER_CONFIGS } from '../../../data/monsterConfigs.ts';
+import { resolvePlayerStrike } from '../../../hooks/battle/turnResolver.ts';
+import { buildBattleRuntimeCore } from './buildBattleCore.ts';
 import { getShadowWard } from '../../../utils/combatTactics.ts';
 import zh from '../../../i18n/locales/zh-TW.ts';
 import en from '../../../i18n/locales/en-US.ts';
 import { readFileSync } from 'node:fs';
+import { getBattlefieldState } from '../../../data/battlefields.ts';
+
+test('dual-element finishers show their secondary-element field benefit', () => {
+  const html = renderMenu({ battlefield: getBattlefieldState('boss', 'single', 3) });
+  assert.equal((html.match(/class="move-field-hint is-power"/g) ?? []).length, 4);
+});
+
+test('field UI describes the same countdown and safe/counter moves as combat', () => {
+  for (const strings of [zh, en]) {
+    const field = getBattlefieldState('algebra_knight', 'single', 0, 3);
+    const html = renderMenu({ battlefield: field }, strings);
+    assert.match(html, /data-active="true"/);
+    assert.match(html, /is-shelter/);
+    assert.match(html, /is-dampened/);
+    const calm = renderMenu({ battlefield: getBattlefieldState('algebra_knight', 'single', 0, 2) }, strings);
+    assert.match(calm, /data-active="false"/);
+    assert.doesNotMatch(calm, /move-field-hint/);
+    assert.doesNotMatch(html + calm, /undefined|NaN|battle\.field\.|type\.light/);
+    const light = renderMenu({ battlefield: field, activeStarter: STARTERS.find(s => s.id === 'lion') }, strings);
+    assert.match(light, /is-power/);
+  }
+});
 
 test('battle UI literal translation keys exist in both dictionaries without inline duplicates', () => {
   for (const path of ['./BattleMoveMenu.tsx', '../BattleScreen.tsx']) {
@@ -36,6 +61,45 @@ function renderMenu(overrides = {}, strings = zh) {
     ...overrides,
   }));
 }
+
+test('the move card and help show actual dual-type boss multipliers, including a co-op level-up', () => {
+  for (const [id, actor, multiplier] of [
+    ['boss', 'water', '0.9'], ['boss_crazy_dragon', 'water', '1.8'],
+    ['boss_hydra', 'lion', '1.8'], ['boss_sword_god', 'lion', '0.36'],
+  ]) {
+    const enemy = MONSTER_CONFIGS.find(m => m.id === id);
+    const activeStarter = STARTERS.find(s => s.id === actor);
+    const state = { battleMode: 'coop', enemy, starter: STARTERS.find(s => s.id === 'fire'),
+      pvpState: { p1: {}, p2: {} }, mHits: [1, 0, 0, 0], mLvls: [1, 1, 1, 1], chargeReady: true };
+    const { moveRuntime } = buildBattleRuntimeCore({ state, activeStarter });
+    const move = activeStarter.moves[0];
+    const strike = resolvePlayerStrike({ move, enemy, moveIdx: 0, moveLvl: 1, hits: 1,
+      playerHp: 100, stageBonus: 0, streak: 1, bossPhase: 1, random: () => 0.5 });
+    assert.equal(strike.pow, move.basePower + move.growth);
+    assert.equal(moveRuntime[0].pw, strike.pow);
+    assert.equal(moveRuntime[0].eff, strike.eff);
+    assert.equal(moveRuntime[3].pw, activeStarter.moves[3].basePower);
+    const html = renderMenu({ moveRuntime: [moveRuntime[0]], activeStarter });
+    assert.equal(html.split('×' + multiplier).length - 1, 2, id);
+    assert.doesNotMatch(html, /9999999/);
+  }
+});
+
+test('move cards keep attacks and help separate, and hide secondary descriptions by default', () => {
+  const starter = STARTERS.find(s => s.id === 'fire');
+  const html = renderMenu({ activeStarter: starter });
+  assert.equal((html.match(/class="battle-move-card"/g) ?? []).length, 4);
+  assert.equal((html.match(/info-hint-trigger move-help/g) ?? []).length, 4);
+  assert.doesNotMatch(html, /<button\b[^>]*>(?:(?!<\/button>)[\s\S])*<button\b/);
+  const attacks = [...html.matchAll(/<button\b[\s\S]*?<\/button>/g)]
+    .map(match => match[0]).filter(button => button.includes('battle-menu-btn'));
+  assert.equal(attacks.length, 4);
+  for (const button of attacks) {
+    assert.doesNotMatch(button, /class="move-tactic"/);
+    assert.match(button, /move-power/);
+  }
+  assert.match(html, /data-help-content="true"/);
+});
 
 test('fire menu describes the actual stacked burst and shared opening in both languages', () => {
   const options = { burnStack: 3, enemyExposed: true };

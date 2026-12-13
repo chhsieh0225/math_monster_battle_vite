@@ -248,6 +248,27 @@ test('enemy assist lunges with the sub enemy and places impact on the damaged al
   assert.equal(calls.attackEffects.filter(Boolean).at(-1).targetSlot, 'sub');
 });
 
+test('an enemy strike rolls at launch, then settles exactly once even if contact repeats', () => {
+  let rolls = 0;
+  const queue = [];
+  const { args, calls } = createBaseArgs({
+    rand: () => { rolls++; return 0.5; },
+    chance: () => { rolls++; return false; },
+    safeTo: (fn, ms) => queue.push({ fn, ms }),
+  });
+  runEnemyTurn(args);
+  assert.equal(rolls, 2);
+  assert.equal(calls.pHp.length, 0);
+  const contact = queue.find(task => task.ms === 500).fn;
+  args.sr.current.enemy.atk = 900;
+  contact();
+  contact();
+  assert.equal(rolls, 2);
+  assert.equal(calls.pHp.length, 1);
+  assert.ok(calls.pHp[0] > 0);
+  assert.equal(args.sr.current.enemySkillState.main.turn, 1);
+});
+
 test('enemy FX launches before damage and an old clear cannot erase a newer skill', () => {
   const queue = [];
   let effect = null;

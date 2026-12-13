@@ -24,12 +24,12 @@ export function random(): number {
   return normalizeUnit(randomSource());
 }
 
-export function randomFloat(min = 0, max = 1): number {
+export function randomFloat(min = 0, max = 1, source: RandomSource = random): number {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return 0;
   if (min === max) return min;
   const lo = Math.min(min, max);
   const hi = Math.max(min, max);
-  return lo + random() * (hi - lo);
+  return lo + normalizeUnit(source()) * (hi - lo);
 }
 
 export function randomInt(min: number, max: number): number {

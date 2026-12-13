@@ -63,6 +63,9 @@ export const SPRITE_IMGS = {
   candy_monster: `${BASE}sprites/candy_monster.png`,
   colorful_butterfly: `${BASE}sprites/colorful_butterfly.png`,
   limit_knight: `${BASE}sprites/limit_knight.png`,
+  divergence_demon: `${BASE}sprites/divergence_demon.png`,
+  manifold_demon: `${BASE}sprites/manifold_demon.png`,
+  nullity_demon: `${BASE}sprites/nullity_demon.png`,
   topology_knight: `${BASE}sprites/topology_knight.png`,
   algebra_knight: `${BASE}sprites/algebra_knight.png`,
   blue_butterfly: `${BASE}sprites/blue_butterfly.png`,
@@ -205,6 +208,9 @@ export const candyKnightSVG = fromProfile('candyKnightSVG');
 export const candyMonsterSVG = fromProfile('candyMonsterSVG');
 export const colorfulButterflySVG = fromProfile('colorfulButterflySVG');
 export const limitKnightSVG = fromProfile('limitKnightSVG');
+export const divergenceDemonSVG = fromProfile('divergenceDemonSVG');
+export const manifoldDemonSVG = fromProfile('manifoldDemonSVG');
+export const nullityDemonSVG = fromProfile('nullityDemonSVG');
 export const topologyKnightSVG = fromProfile('topologyKnightSVG');
 export const algebraKnightSVG = fromProfile('algebraKnightSVG');
 export const blueButterflySVG = fromProfile('blueButterflySVG');

@@ -8,6 +8,9 @@ export type SpriteBodyMotion = 'grounded' | 'soft' | 'hover' | 'wing' | 'heavy';
 export function getSpriteBodyMotion(key: SpriteKey): SpriteBodyMotion {
   if (key === 'mire_toad') return 'soft';
   if (key === 'chain_wraith') return 'hover';
+  if (key === 'manifold_demon') return 'hover';
+  if (key === 'divergence_demon') return 'wing';
+  if (key === 'nullity_demon') return 'heavy';
   if (key === 'night_bat' || key === 'thunder_raptor') return 'wing';
   if (key === 'crystal_crab') return 'heavy';
   if (key.startsWith('slime') || key === 'candy_monster' || key === 'mushroom') return 'soft';

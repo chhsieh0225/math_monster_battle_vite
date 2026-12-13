@@ -8,10 +8,13 @@ import { SCENES } from '../../data/scenes';
 import { getBattleBackground } from '../../utils/scenePreload.ts';
 import { getPersonalityCue } from '../../data/enemyPersonalities.ts';
 import { getEnemySkill } from '../../data/enemySkills.ts';
+import { getBattlefieldState } from '../../data/battlefields.ts';
+import { BattlefieldLayer } from './battle/BattlefieldLayer.tsx';
 import { PVP_BALANCE } from '../../data/pvpBalance';
 import { BOSS_IDS } from '../../data/monsterConfigs.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import { getCompensation } from '../../data/spriteProfiles.ts';
+import { getSpriteMouthAnchor } from '../../data/spriteAnimationAssets.ts';
 import { getLearningHintSteps, getLearningHintCost } from '../../utils/learningProgress.ts';
 import { getAttackImpactProfile } from '../../utils/effectTiming.ts';
 import { getCharacterSkillId, getSkillActorKeys } from '../../utils/skillPresentation.ts';
@@ -154,8 +157,6 @@ const BATTLE_ACTION_RENDER_KEYS = [
 ] as const satisfies ReadonlyArray<keyof UseBattleActions>;
 
 const BATTLE_VIEW_RENDER_KEYS = [
-  'getPow',
-  'dualEff',
   'timerSubscribe',
   'getTimerLeft',
 ] as const satisfies ReadonlyArray<keyof UseBattleView>;
@@ -319,7 +320,6 @@ function BattleScreenComponent({
     coopActiveSlot,
     pvpStarter2,
   } = S;
-  const { getPow, dualEff } = V;
 
   const selectStaticCore = useMemo(() => createBattleStaticCoreSelector(), []);
   const coreStatic = selectStaticCore({
@@ -490,10 +490,12 @@ function BattleScreenComponent({
     };
     const keys = getSkillActorKeys(S.atkEffect || { type: '', idx: 0, lvl: 1 });
     const bounds = memoLaneSnapshot!.safe[keys.target].bounds;
-    return { source: targets[keys.source], target: {
+    const emission = S.atkEffect?.skillId === 'boss:2' ? getSpriteMouthAnchor(coreStatic?.spriteProfiles[keys.source],
+      { ...memoLaneSnapshot!.safe[keys.source], ...targets[keys.source] }, keys.source.startsWith('player')) : undefined;
+    return { source: { ...targets[keys.source], ...(emission ? { emission } : {}) }, target: {
       ...targets[keys.target], size: Math.min(bounds.right - bounds.left, bounds.bottom - bounds.top),
     } };
-  }, [memoFallbackTargets, memoLaneSnapshot, measuredEnemyTarget, measuredPlayerTarget, measuredPlayerSubTarget, S.atkEffect]);
+  }, [memoFallbackTargets, memoLaneSnapshot, measuredEnemyTarget, measuredPlayerTarget, measuredPlayerSubTarget, S.atkEffect, coreStatic]);
 
   // ── Compute BattleFxTargets for particle/damage popup positioning ──
   const memoFxTargets = useMemo<BattleFxTargets>(() => {
@@ -664,6 +666,7 @@ function BattleScreenComponent({
   const coreRuntime = useMemo(() => buildBattleRuntimeCore({
     state: {
       battleMode,
+      enemy: stateEnemy,
       pvpState: S.pvpState,
       charge: S.charge,
       chargeReady: S.chargeReady,
@@ -672,10 +675,9 @@ function BattleScreenComponent({
       mHits: S.mHits,
     },
     activeStarter: coreStatic?.activeStarter || null,
-    getPow,
-    dualEff,
   }), [
     battleMode,
+    stateEnemy,
     S.pvpState,
     S.charge,
     S.chargeReady,
@@ -683,8 +685,6 @@ function BattleScreenComponent({
     S.mLvls,
     S.mHits,
     coreStatic?.activeStarter,
-    getPow,
-    dualEff,
   ]);
 
   const isAnswerReview = S.phase === "review";
@@ -708,6 +708,9 @@ function BattleScreenComponent({
     }
   }, [A]);
   const question = S.q;
+  const battlefield = useMemo(() => S.eHp > 0 ? getBattlefieldState(S.enemy?.id, S.battleMode,
+    S.bossTurn, S.enemySkillState?.main.turn, S.bossPhase) : null,
+  [S.enemy?.id, S.battleMode, S.bossTurn, S.enemySkillState?.main.turn, S.bossPhase, S.eHp]);
   const bossIntent = useMemo(() => getBossIntent({
     battleMode: S.battleMode,
     enemyId: S.enemy?.id,
@@ -945,7 +948,6 @@ function BattleScreenComponent({
         moveLevelUpIdx={S.mLvlUp}
         starter={activeStarter || starter}
         moveLvls={S.mLvls}
-        getPow={V.getPow}
         achPopup={S.achPopup}
         collectionPopup={S.collectionPopup}
         phase={S.phase}
@@ -967,12 +969,12 @@ function BattleScreenComponent({
           groundStyle={sceneGroundStyle}
           Deco={scene.Deco}
         />
-        <BattleWeatherLayer
+        {battlefield ? <BattlefieldLayer field={battlefield} paused={S.gamePaused} lowPerf={!showHeavyFx || UX.lowPerfMode} /> : <BattleWeatherLayer
           sceneType={sceneKey}
           seed={weatherSeed}
           enabled={showHeavyFx && !S.gamePaused}
           reduced={UX.compactUI || UX.autoLowEnd}
-        />
+        />}
 
         <BattleSkillEffect
           effect={S.atkEffect}
@@ -1121,6 +1123,7 @@ function BattleScreenComponent({
             playerGrade={S.playerGrade}
             inventory={S.inventory}
             bossIntent={bossIntent}
+            battlefield={battlefield}
             personalityContext={personalityContext}
             enemySkillContext={{ enemy, state: S.enemySkillState?.main ?? { turn: 0, disrupted: false } }}
             shadowWard={getShadowWard(S.enemy?.id, S.battleMode, S.shadowShieldCD, S.eHp, S.enemy?.maxHp ?? 0)}

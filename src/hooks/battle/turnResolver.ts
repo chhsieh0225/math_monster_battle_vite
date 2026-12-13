@@ -2,15 +2,33 @@ import { PLAYER_MAX_HP } from '../../data/constants.ts';
 import { BOSS_IDS } from '../../data/monsterConfigs.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import { PVP_BALANCE } from '../../data/pvpBalance.ts';
-import { getEff, getDualEff } from '../../data/typeEffectiveness.ts';
+import { getEff } from '../../data/typeEffectiveness.ts';
 import {
   bestEffectiveness,
   calcAttackDamage,
   calcEnemyDamage,
   movePower,
+  previewMove,
+  freezeChance,
 } from '../../utils/damageCalc.ts';
-import { computeBossPhase, decideBossTurnEvent } from '../../utils/turnFlow.ts';
+import type { BossTactic } from '../../types/battle';
+import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
+import { getFireTactic, planFireTactic, planElementTactic, planNatureTactic, getShadowWard, getShadowWardMax, hitShadowWard } from '../../utils/combatTactics.ts';
+import { canVaryPersonalityMoves, createEnemyBehaviorState, personalityMoveKey, planPersonalityHit, type EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
+import { createEnemySkillState, getEnemySkill, canDisruptEnemySkill, resolveEnemySkillImpact, type EnemySkill, type EnemySkillState } from '../../data/enemySkills.ts';
+import { canChooseBossTactic, getBossTacticProfile, computeBossPhase, decideBossTurnEvent } from '../../utils/turnFlow.ts';
 import { random as prngRandom } from '../../utils/prng.ts';
+import { getBattlefieldState, battlefieldSafeMove, battlefieldResponse, type BattlefieldState } from '../../data/battlefields.ts';
+
+/** Only selected landed hits resonate. No extra hit, damage-over-time or new random roll. */
+export function resolveBattlefieldStrike(field: BattlefieldState | null, damage: number, type: string, index: number, safeIndex = 0, type2?: string) {
+  const response = battlefieldResponse(field, type, index, safeIndex, type2);
+  const base = Number.isFinite(damage) ? Math.max(0, Math.round(damage)) : 0;
+  if (base <= 0) return { damage: base, delta: 0, heal: 0, response: 'calm' as const };
+  const amount = Math.min(3, Math.round(base * .06));
+  const delta = response === 'power' ? amount : response === 'dampened' ? -Math.min(base - 1, amount) : 0;
+  return { damage: base + delta, delta, heal: response === 'heal' ? 2 : 0, response };
+}
 
 type ChanceFn = (probability: number) => boolean;
 type RandomFn = () => number;
@@ -22,7 +40,7 @@ type EntityLike = {
   mType?: string;
   mType2?: string;
   trait?: string;
-  personality?: { critChanceBonus?: number; critDamageBonus?: number };
+  personality?: { id?: string; incomingDamageScale?: number; critChanceBonus?: number; critDamageBonus?: number };
 };
 
 type MoveLike = {
@@ -66,6 +84,7 @@ type BossTurnState = {
 };
 
 type EnemyPrimaryStrikeParams = {
+  random?: RandomFn;
   enemy?: EntityLike | null;
   enemyHp: number;
   starterType?: string;
@@ -87,6 +106,7 @@ type EnemyPrimaryStrikeResult = {
 };
 
 type EnemyAssistStrikeParams = {
+  random?: RandomFn;
   enemySub?: EntityLike | null;
   starterType?: string;
   atkScale?: number;
@@ -104,8 +124,8 @@ type PlayerStrikeParams = {
   enemy?: EntityLike | null;
   moveIdx: number;
   moveLvl: number;
-  didLevel: boolean;
-  maxPower?: number;
+  hits?: number;
+  random?: RandomFn;
   streak: number;
   stageBonus: number;
   cursed: boolean;
@@ -114,12 +134,14 @@ type PlayerStrikeParams = {
   attackerMaxHp?: number;
   bossPhase: number;
   collectionDamageScale?: number;
+  getCollectionDamageScale?: (attackType: string) => number;
   challengeDamageMult?: number;
   challengeComboMult?: number;
   chance?: ChanceFn | null;
 };
 
 type PlayerStrikeResult = {
+  preview: ReturnType<typeof previewMove>;
   pow: number;
   eff: number;
   dmg: number;
@@ -206,13 +228,6 @@ function hasOwnKey<T extends object>(obj: T, key: string): key is Extract<keyof 
 function normalizeLegacyTypeKey(typeKey: string): string {
   // Backward compatibility: historical "sweet" was renamed to "dream".
   return typeKey === 'sweet' ? 'dream' : typeKey;
-}
-
-function getBestMoveType(move: MoveLike, defenderType?: string, defenderType2?: string): string {
-  if (!move.type2 || !defenderType) return move.type;
-  const eff1 = getDualEff(move.type, defenderType, defenderType2);
-  const eff2 = getDualEff(move.type2, defenderType, defenderType2);
-  return eff2 > eff1 ? move.type2 : move.type;
 }
 
 function getPvpTypeScale(typeKey: string): number {
@@ -319,6 +334,7 @@ export function resolveEnemyPrimaryStrike({
   starterType,
   bossPhase,
   chance,
+  random,
 }: EnemyPrimaryStrikeParams): EnemyPrimaryStrikeResult {
   const trait = enemy?.trait || null;
   const atkMult = bossPhase >= 3
@@ -353,7 +369,7 @@ export function resolveEnemyPrimaryStrike({
   const eff1 = getEff(enemy?.mType, starterType);
   const eff2 = enemy?.mType2 ? getEff(enemy.mType2, starterType) : 0;
   const defEff = Math.max(eff1, eff2 || eff1);
-  const base = calcEnemyDamage(scaledAtk, defEff);
+  const base = calcEnemyDamage(scaledAtk, defEff, random);
   const dmg = Math.max(0, Math.round(base * crit.critScale));
 
   return {
@@ -372,13 +388,14 @@ export function resolveEnemyPrimaryStrike({
 
 export function resolveEnemyAssistStrike({
   enemySub,
+  random,
   starterType,
   atkScale = TRAIT_BALANCE.enemy.assistAttackScale,
   damageCap = TRAIT_BALANCE.enemy.assistAttackCap,
 }: EnemyAssistStrikeParams): EnemyAssistStrikeResult {
   const scaledAtk = Math.max(1, Math.round((enemySub?.atk || 0) * atkScale));
   const defEff = getEff(enemySub?.mType, starterType);
-  let dmg = calcEnemyDamage(scaledAtk, defEff);
+  let dmg = calcEnemyDamage(scaledAtk, defEff, random);
   if (Number.isFinite(damageCap)) dmg = Math.min(dmg, damageCap);
 
   return {
@@ -388,13 +405,35 @@ export function resolveEnemyAssistStrike({
   };
 }
 
+export function planEnemyImpact(input: EnemyPrimaryStrikeParams & {
+  enemy: EntityLike; action: EnemySkill; disrupted: boolean; targetHp: number; personalityScale: number;
+}) {
+  const { enemy, action, disrupted, enemyHp, targetHp, starterType, chance, personalityScale } = input;
+  const strike = resolveEnemyPrimaryStrike(input);
+  const { player, enemy: traits } = TRAIT_BALANCE;
+  const raw = Math.max(0, Math.round(strike.dmg * personalityScale));
+  const damage = starterType === 'steel' && raw > 0 ? Math.min(raw, Math.max(1, Math.round(raw * player.steelWallDamageScale))) : raw;
+  const impact = BOSS_IDS.has(enemy.id ?? '') ? { damage, heal: 0 }
+    : resolveEnemySkillImpact(action, disrupted, damage, targetHp, enemyHp, enemy.maxHp ?? 0);
+  const alive = targetHp > impact.damage;
+  const counter = alive && starterType === 'steel' && chance(player.steelCounterChance)
+    ? applyBossDamageReduction(Math.min(Math.round(impact.damage * player.steelCounterScale),
+      Math.round(player.steelCounterCap) || Infinity), enemy.id) : 0;
+  const survives = alive && enemyHp + impact.heal > counter;
+  return {
+    ...strike, ...impact, steelWall: damage < raw, counter,
+    curse: survives && strike.trait === 'curse' && chance(traits.curseApplyChance),
+    swift: survives && strike.trait === 'swift' && chance(traits.swiftExtraAttackChance),
+  };
+}
+
 export function resolvePlayerStrike({
   move,
   enemy,
   moveIdx,
   moveLvl,
-  didLevel,
-  maxPower,
+  hits,
+  random,
   streak,
   stageBonus,
   cursed,
@@ -402,20 +441,18 @@ export function resolvePlayerStrike({
   playerHp,
   attackerMaxHp = PLAYER_MAX_HP,
   bossPhase,
-  collectionDamageScale = 1,
+  collectionDamageScale: scale = 1,
+  getCollectionDamageScale,
   challengeDamageMult = 1,
   challengeComboMult = 1,
   chance = null,
 }: PlayerStrikeParams): PlayerStrikeResult {
-  const leveledPower = move.basePower + moveLvl * move.growth;
-  const cap = typeof maxPower === 'number' && Number.isFinite(maxPower) ? maxPower : null;
-  const pow = didLevel
-    ? (cap == null ? leveledPower : Math.min(leveledPower, cap))
-    : movePower(move, moveLvl, moveIdx);
-  const eff = bestEffectiveness(move, enemy ?? null);
+  const preview = previewMove(move, enemy ?? null, moveIdx, moveLvl, hits);
+  const { pow, eff, attackType } = preview;
 
   let dmg = calcAttackDamage({
     basePow: pow,
+    random,
     streak,
     stageBonus,
     effMult: eff,
@@ -437,6 +474,7 @@ export function resolvePlayerStrike({
     const braveMult = 1 + ((maxHpForBrave - playerHp) / maxHpForBrave) * TRAIT_BALANCE.player.braveMaxBonus;
     dmg = Math.round(dmg * braveMult);
   }
+  const collectionDamageScale = getCollectionDamageScale ? Math.max(1, getCollectionDamageScale(attackType)) : scale;
   const clampedCollectionScale = Number.isFinite(collectionDamageScale) && collectionDamageScale > 0
     ? collectionDamageScale
     : 1;
@@ -452,9 +490,9 @@ export function resolvePlayerStrike({
   }
 
   if (bossPhase >= 3) dmg = Math.round(dmg * TRAIT_BALANCE.player.bossPhase3DamageScale);
-  const attackerCritType = getBestMoveType(move, enemy?.mType, enemy?.mType2);
   const crit = resolveCritOutcome({
-    attackerType: attackerCritType,
+    attackerType: attackType,
+    random,
     defenderType: enemy?.mType,
     isRisky: !!move.risky,
     baseConfig: GLOBAL_CRIT.pve?.player,
@@ -464,10 +502,11 @@ export function resolvePlayerStrike({
   dmg = Math.max(0, Math.round(dmg * crit.critScale));
 
   const masteryBoost = clampedCollectionScale > 1
-    ? { damageType: move.type ?? 'all', bonusPct: Math.round((clampedCollectionScale - 1) * 100) }
+    ? { damageType: attackType, bonusPct: Math.round((clampedCollectionScale - 1) * 100) }
     : undefined;
 
   return {
+    preview,
     pow,
     eff,
     dmg,
@@ -480,6 +519,124 @@ export function resolvePlayerStrike({
     antiCritRate: crit.antiCritRate,
     antiCritDamage: crit.antiCritDamage,
     masteryBoost,
+  };
+}
+
+type PlayerImpactInput = PlayerStrikeParams & {
+  enemy: EntityLike & { maxHp: number; lvl?: number; isEvolved?: boolean };
+  move: MoveLike & { name: string };
+  starter: { id?: string; type: string; moves?: { risky?: boolean }[] };
+  chance: ChanceFn;
+  attackerMaxHp: number;
+  state: {
+    battleMode?: string; eHp: number; bossTurn?: number; bossCharging: boolean;
+    shadowShieldCD: number; furyRegenUsed: boolean; burnStack: number; tideStack?: number;
+    staticStack: number; shattered: boolean; enemyExposed?: boolean; sealedMove?: number; charge?: number;
+    enemyBehavior?: EnemyBehaviorState; enemySkillState?: EnemySkillState;
+    q: { bossTactic?: BossTactic } | null;
+  };
+};
+
+/** Compute once, before windup. No timers, UI writes, sound or mutation of the battle snapshot. */
+export function planPlayerImpact(input: PlayerImpactInput) {
+  const { state: s, move, enemy, starter, chance } = input;
+  const strike = resolvePlayerStrike(input);
+  const { hitLevel } = strike.preview;
+  const { player, boss } = TRAIT_BALANCE;
+  if (enemy.trait === 'phantom' && chance(player.phantomDodgeChance)) {
+    return { strike, outcome: 'miss' as const };
+  }
+
+  const parried = enemy.id === 'boss_sword_god' && chance(boss.swordParryChance);
+  const mode = s.battleMode;
+  const wasBossCharging = canChooseBossTactic({ battleMode: mode, enemyId: enemy.id, bossCharging: s.bossCharging });
+  // A charge may be cancelled mid-flight. Both variants share the same rolls.
+  let freezeResult: boolean | undefined;
+  const freezeRoll = () => freezeResult ??= chance(freezeChance(hitLevel, starter.type === 'ice' && move.risky));
+  const normal = resolvePlayerContact(input, strike, parried, false, freezeRoll);
+  return { strike, normal, charged: wasBossCharging ? resolvePlayerContact(input, strike, parried, true, freezeRoll) : null,
+    outcome: strike.isCrit ? 'critical' as const : 'hit' as const };
+}
+
+function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResult, parried: boolean,
+  wasBossCharging: boolean, freezeRoll: () => boolean) {
+  const { state: s, move, enemy, starter, moveIdx, playerHp, attackerMaxHp } = input;
+  const { hitLevel } = strike.preview;
+  const { player, boss } = TRAIT_BALANCE;
+  const mode = s.battleMode;
+  const profile = getBossTacticProfile(wasBossCharging ? s.q?.bossTactic : undefined);
+  const hadOpening = Boolean(s.enemyExposed);
+  const fireTactic = getFireTactic(starter.id, mode, moveIdx);
+  const tactics = planFireTactic(fireTactic, s.burnStack, hadOpening);
+  const elementTactic = planElementTactic(starter.id, mode, moveIdx, s.tideStack, s.staticStack);
+  const nature = planNatureTactic(starter.id, mode, moveIdx, hitLevel, hadOpening, s.shattered);
+  const scaled = strike.dmg * tactics.damageScale * (elementTactic?.powerScale ?? nature?.powerScale ?? 1);
+  let damage = Math.max(1, Math.round((scaled + tactics.bonusDamage + (elementTactic?.bonusDamage ?? 0)) * profile.damageScale));
+
+  const ward = getShadowWard(enemy.id, mode, s.shadowShieldCD, s.eHp, enemy.maxHp);
+  if (ward) damage = Math.max(1, Math.round(damage * ward.damageScale));
+  if (parried) damage = Math.max(1, Math.round(damage * boss.swordParryScale));
+  damage = Math.max(1, Math.round(damage * (enemy.personality?.incomingDamageScale ?? 1)));
+  const behavior = s.enemyBehavior ?? createEnemyBehaviorState();
+  const personalityHit = planPersonalityHit({
+    enemy, hp: s.eHp, state: behavior.main, battleMode: mode,
+    moveKey: personalityMoveKey(starter, moveIdx), moveName: move.name,
+    canVary: canVaryPersonalityMoves(starter.moves, s.sealedMove, (s.charge ?? 0) >= 3),
+  });
+  if (personalityHit) damage = Math.max(1, Math.round(damage * personalityHit.damageScale));
+
+  const skillState = s.enemySkillState ?? createEnemySkillState();
+  const field = getBattlefieldState(enemy.id, mode, s.bossTurn, skillState.main.turn, input.bossPhase);
+  const base = applyBossDamageReduction(damage, enemy.id);
+  const fieldHit = resolveBattlefieldStrike(field, base, move.type, moveIdx, battlefieldSafeMove(s.sealedMove), move.type2);
+  const disrupted = fieldHit.damage > 0 && canDisruptEnemySkill(enemy, skillState.main, moveIdx, strike.eff, mode);
+  const prepared = disrupted ? getEnemySkill(enemy, skillState.main.turn) : null;
+
+  // Secondary effects never amplify the battlefield bonus.
+  const shatterScale = nature?.shatterScale ?? 1;
+  const shatterDmg = s.shattered && shatterScale > 0 ? applyBossDamageReduction(Math.min(
+    Math.round(base * player.iceShatterBonusRatio * shatterScale),
+    Math.round(player.iceShatterBonusCap * shatterScale),
+  ), enemy.id) : 0;
+  let afterHp = Math.max(0, s.eHp - fieldHit.damage - shatterDmg);
+  const burn = fireTactic ? tactics.nextBurn : starter.type === 'fire' && afterHp > 0
+    ? Math.min(s.burnStack + 1, player.burnMaxStacks) : null;
+  const burnDmg = starter.type === 'fire' && afterHp > 0 && burn
+    ? applyBossDamageReduction(burn * player.burnPerStackDamage, enemy.id) : 0;
+  afterHp = Math.max(0, afterHp - burnDmg);
+
+  const missing = playerHp > 0 ? Math.max(0, attackerMaxHp - playerHp) : 0;
+  const fieldHeal = Math.min(missing, fieldHit.heal);
+  const innateHeal = starter.type === 'grass'
+    ? Math.min(missing - fieldHeal, nature?.heal ?? player.grassHealPerMoveLevel * hitLevel) : 0;
+  const ice = starter.type === 'ice';
+  const willFreeze = afterHp > 0 && (ice || starter.type === 'water') && Boolean(
+    elementTactic?.guaranteedFreeze || nature?.guaranteedFreeze
+    || ((nature?.allowFreezeRoll ?? true) && freezeRoll()),
+  );
+  const staticStack = elementTactic?.kind === 'electric' ? elementTactic.next
+    : starter.type === 'electric' && afterHp > 0 ? Math.min(s.staticStack + 1, player.staticMaxStacks) : null;
+  const discharge = elementTactic?.dischargeDamage
+    ?? (staticStack === player.staticMaxStacks ? player.staticDischargeDamage : 0);
+  const staticDmg = afterHp > 0 && staticStack !== null ? applyBossDamageReduction(discharge, enemy.id) : 0;
+  afterHp = Math.max(0, afterHp - staticDmg);
+
+  const furyHeal = enemy.id === 'boss_crazy_dragon' && !s.furyRegenUsed
+    && afterHp > 0 && afterHp < enemy.maxHp * boss.furyRegenThreshold
+    ? Math.min(enemy.maxHp - afterHp, Math.round(enemy.maxHp * boss.furyRegenHealRatio)) : 0;
+  afterHp += furyHeal;
+  const nextWard = ward?.open ? getShadowWardMax(afterHp, enemy.maxHp)
+    : ward ? hitShadowWard(ward, elementTactic?.wardBreak ?? nature?.wardBreak ?? tactics.wardBreak) : null;
+  const counterDmg = wasBossCharging && profile.counterRatio > 0 && fieldHit.damage > 0
+    ? Math.max(1, Math.round(fieldHit.damage * profile.counterRatio)) : 0;
+  const reflectDmg = enemy.trait === 'counter' && afterHp > 0 ? Math.round(strike.dmg * player.counterReflectRatio) : 0;
+
+  return {
+    wasBossCharging, counterDmg, reflectDmg, fireTactic, tactics, elementTactic, nature, hadOpening,
+    ward, nextWard, parried, personalityHit, behavior, field, fieldHit, fieldHeal, innateHeal,
+    prepared, skillState, shatterDmg, burn, burnDmg, staticDmg, nextStatic: staticDmg > 0 ? 0 : staticStack,
+    willFreeze, markFrost: afterHp > 0 && Boolean(nature?.nextShattered || (willFreeze && ice && nature?.kind !== 'tiger')),
+    furyHeal, afterHp,
   };
 }
 

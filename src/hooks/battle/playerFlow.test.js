@@ -5,10 +5,131 @@ import { getAttackEffectHitDelay, getPlayerSkillMotion, getSignatureCastAnimatio
 import { resolvePlayerStrike } from './turnResolver.ts';
 import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
-import { POWER_CAPS } from '../../data/constants.ts';
 import { withRandomSource } from '../../utils/prng.ts';
 import { STARTERS } from '../../data/starters.ts';
 import { createEnemyBehaviorState } from '../../data/enemyPersonalities.ts';
+import { getLevelMaxHp } from '../../utils/playerHp.ts';
+
+function fieldStrike({ id = 'algebra_knight', turn = 3, type = 'fire', type2, index = 2, slot = 'main', correct = true, phantom = false, state = {} } = {}) {
+  const ctx = createTestContext({ starter: { name: 'Tester', type: 'steel' },
+    allySub: { name: 'Partner', type: 'steel', selectedStageIdx: 0 },
+    pHp: 50, pHpSub: 40, selIdx: index, battleMode: 'coop', bossTurn: turn,
+    enemy: { id, trait: phantom ? 'phantom' : '', maxHp: 500, mType: 'steel' },
+    enemySkillState: { main: { turn, disrupted: false }, sub: { turn: 0, disrupted: false } },
+    ...state });
+  const clock = createClock();
+  withRandomSource(() => .5, () => {
+    runPlayerAnswer({ ...ctx.deps, safeTo: clock.schedule, correct, chance: () => phantom,
+      attackerSlot: slot, starter: ctx.state.starter, move: { name: 'Test strike', type, type2, basePower: 40, growth: 0 } });
+    clock.advance(5000);
+  });
+  return ctx;
+}
+
+test('dual-type secondary elements reach battlefield contact resolution', () => {
+  const calm = fieldStrike({ id: 'boss', type: 'dark', type2: 'fire', turn: 2 });
+  const active = fieldStrike({ id: 'boss', type: 'dark', type2: 'fire' });
+  assert.ok(calm.state.eHp - active.state.eHp > 0);
+  assert.equal(fieldStrike({ id: 'limit_knight', type: 'dark', type2: 'grass' }).state.pHp, 52);
+});
+
+test('battlefield changes only the selected landed hit, including shatter without amplifying the field', () => {
+  for (const slot of ['main', 'sub']) {
+    for (const type of ['light', 'fire']) {
+      for (const shattered of [false, true]) {
+        const calm = fieldStrike({ slot, type, turn: 2, state: { shattered } });
+        const active = fieldStrike({ slot, type, state: { shattered } });
+        const extraDamage = calm.counters.eHp.getValue() - active.counters.eHp.getValue();
+        assert.ok(type === 'light' ? extraDamage > 0 && extraDamage <= 3 : extraDamage < 0 && extraDamage >= -3);
+        assert.equal(active.state.pHp, 50);
+        assert.equal(active.state.pHpSub, 40);
+      }
+    }
+  }
+});
+test('basic shelter and sealed-basic fallback do not apply field penalties', () => {
+  for (const [index, sealedMove] of [[0, -1], [1, 0]]) {
+    const active = fieldStrike({ index, state: { sealedMove } });
+    const calm = fieldStrike({ index, turn: 2, state: { sealedMove } });
+    assert.equal(active.state.eHp, calm.state.eHp);
+  }
+});
+test('field healing follows the physical co-op attacker, respects HP ceiling and never heals a miss/wrong answer', () => {
+  for (const slot of ['main', 'sub']) {
+    const healed = fieldStrike({ id: 'limit_knight', type: 'light', slot });
+    assert.equal(healed.state.pHp, slot === 'main' ? 52 : 50);
+    assert.equal(healed.state.pHpSub, slot === 'sub' ? 42 : 40);
+    const capped = fieldStrike({ id: 'limit_knight', type: 'light', slot,
+      state: { pHp: getLevelMaxHp() - 1, pHpSub: getLevelMaxHp() - 1 } });
+    assert.equal(capped.state[slot === 'main' ? 'pHp' : 'pHpSub'], getLevelMaxHp());
+    for (const options of [{ correct: false }, { phantom: true }, { turn: 2 }]) {
+      const ctx = fieldStrike({ id: 'limit_knight', type: 'light', slot, ...options });
+      assert.equal(ctx.state.pHp, 50);
+      assert.equal(ctx.state.pHpSub, 40);
+    }
+  }
+});
+test('field and grass healing settle together before boss retaliation', () => {
+  const calm = fieldStrike({ id: 'boss_hydra', type: 'grass', turn: 2,
+    state: { starter: { type: 'grass' }, bossCharging: true } });
+  const active = fieldStrike({ id: 'boss_hydra', type: 'grass',
+    state: { starter: { type: 'grass' }, bossCharging: true } });
+  assert.equal(active.state.pHp - calm.state.pHp, 2);
+  const capped = fieldStrike({ id: 'limit_knight', type: 'grass',
+    state: { starter: { type: 'grass' }, pHp: getLevelMaxHp() - 1 } });
+  assert.equal(capped.state.pHp, getLevelMaxHp());
+});
+
+test('all ten encounters apply their declared benefit at contact, never from a reserve enemy', () => {
+  for (const [id, type, heal] of [
+    ['boss', 'light', false], ['boss_hydra', 'water', true], ['boss_crazy_dragon', 'electric', false],
+    ['boss_sword_god', 'steel', false], ['limit_knight', 'light', true], ['topology_knight', 'electric', false],
+    ['algebra_knight', 'dark', false], ['divergence_demon', 'water', false], ['manifold_demon', 'light', true], ['nullity_demon', 'steel', false],
+  ]) {
+    const calm = fieldStrike({ id, type, turn: 2 });
+    const active = fieldStrike({ id, type });
+    if (heal) assert.equal(active.state.pHp - calm.state.pHp, 2, id);
+    else assert.ok(calm.state.eHp - active.state.eHp > 0 && calm.state.eHp - active.state.eHp <= 3, id);
+  }
+  const ordinary = fieldStrike({ id: 'slime', type: 'light', state: { enemySub: { id: 'limit_knight' } } });
+  assert.equal(ordinary.state.pHp, 50);
+  assert.equal(ordinary.state.eHp, fieldStrike({ id: 'slime', type: 'light', turn: 2 }).state.eHp);
+});
+
+test('field healing is included when a batched HP setter leaves the battle ref stale', () => {
+  for (const slot of ['main', 'sub']) {
+    const ctx = createTestContext({ starter: { type: 'grass' }, allySub: { type: 'grass', selectedStageIdx: 0 },
+      pHp: 30, pHpSub: 30, bossTurn: 3, bossCharging: true,
+      enemy: { id: 'boss_hydra', maxHp: 500, mType: 'grass' } });
+    let hp = 30;
+    const history = [];
+    runPlayerAnswer({ ...ctx.deps, correct: true, attackerSlot: slot, starter: ctx.state.starter,
+      move: { name: 'Test heal', type: 'grass', basePower: 40, growth: 0 },
+      [slot === 'main' ? 'setPHp' : 'setPHpSub']: update => {
+        hp = typeof update === 'function' ? update(hp) : update;
+        history.push(hp);
+      } });
+    const counter = ctx.calls.damage.find(d => d.value.startsWith('⚠️-'));
+    assert.equal(history[0], 30 + 2 + BALANCE_CONFIG.traits.player.grassHealPerMoveLevel);
+    assert.equal(hp, history[0] - Number(counter.value.split('-')[1]));
+  }
+});
+
+test('reflection uses post-heal HP even before React updates the ref and lethal reflection ends the turn', () => {
+  for (const initialHp of [1, 30]) {
+    const ctx = createTestContext({ starter: { type: 'grass' }, pHp: initialHp,
+      enemy: { trait: 'counter', maxHp: 500, mType: 'grass' } });
+    const history = [];
+    runPlayerAnswer({ ...ctx.deps, correct: true, starter: ctx.state.starter,
+      move: { name: 'Heal', type: 'grass', basePower: 40, growth: 0 },
+      setPHp: hp => history.push(hp) });
+    const reflected = ctx.calls.damage.find(d => d.value.startsWith('🛡️-'));
+    const remaining = Math.max(0, history[0] - Number(reflected.value.split('-')[1]));
+    assert.equal(history[1], remaining);
+    assert.equal(remaining === 0, initialHp === 1);
+    assert.equal(ctx.calls.doEnemyTurn, remaining ? 1 : 0);
+  }
+});
 
 function createClock() {
   let now = 0;
@@ -45,12 +166,11 @@ function prepareBossStrike({ tactic, slot = 'main', state: overrides = {}, chanc
   });
   const move = { name: 'Strike', basePower: 24, growth: 0, type: 'water' };
   const rawDamage = withRandomSource(() => 0.5, () => resolvePlayerStrike({
-    move, enemy: ctx.state.enemy, moveIdx: 0, moveLvl: 1, didLevel: false,
-    maxPower: POWER_CAPS[0], streak: 1, stageBonus: 0, cursed: false,
+    move, enemy: ctx.state.enemy, moveIdx: 0, moveLvl: 1, streak: 1, stageBonus: 0, cursed: false,
     starterType: 'water', playerHp: slot === 'sub' ? 30 : 100, bossPhase: 0,
     chance: () => false,
   }).dmg);
-  runPlayerAnswer({ ...ctx.deps, safeTo: clock.schedule, correct, chance,
+  runPlayerAnswer({ ...ctx.deps, safeTo: clock.schedule, correct, chance, rand: () => 0.5,
     attackerSlot: slot, move, starter: ctx.state.starter });
   return { ...ctx, clock, rawDamage };
 }
@@ -197,6 +317,29 @@ for (const [enemy, outcome] of [[{ trait: 'phantom' }, 'miss']]) {
     assert.ok(!calls.sfx.includes('hit') && !calls.sfx.includes('crit'));
   });
 }
+
+test('a level-up uses the new power once and no strike roll depends on the animation clock', () => {
+  const { deps, state, counters, calls } = createTestContext({
+    starter: { type: 'steel' }, mHits: [1, 0, 0], enemy: { id: 'slime', mType: 'grass', maxHp: 500 },
+  });
+  const move = { name: 'Strike', basePower: 14, growth: 5, type: 'grass' };
+  const expected = resolvePlayerStrike({ move, moveIdx: 0, moveLvl: 2, streak: 1, stageBonus: 0,
+    enemy: state.enemy, random: () => 0.5, chance: () => false, bossPhase: 0, playerHp: 100 });
+  const clock = createClock();
+  let rolls = 0;
+  runPlayerAnswer({ ...deps, correct: true, move, starter: state.starter, safeTo: clock.schedule,
+    rand: () => { rolls++; return 0.5; }, chance: () => { rolls++; return false; } });
+  assert.equal(rolls, 2);
+  assert.equal(state.mLvls[0], 2);
+  assert.equal(state.mHits[0], 0);
+  assert.equal(state.eHp, 500);
+  state.mLvls[0] = 6;
+  state.pStg = 2;
+  clock.advance(5000);
+  assert.equal(rolls, 2);
+  assert.equal(calls.atkEffect.find(Boolean).lvl, 2);
+  assert.equal(counters.eHp.getValue(), 500 - expected.dmg);
+});
 
 test('leaving battle during projectile travel cancels HP and impact feedback', () => {
   const clock = createClock();

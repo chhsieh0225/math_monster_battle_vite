@@ -7,11 +7,7 @@ import type {
   FeedbackVm,
   QuestionVm,
 } from '../types/battle';
-
-type RngDeps = {
-  rand: () => number;
-  randInt: (min: number, max: number) => number;
-};
+import { useBattleRng } from './useBattleRng.ts';
 
 type BattleQuestion = QuestionVm;
 type FeedbackState = FeedbackVm | null;
@@ -77,7 +73,9 @@ type UseBattleUIStateResult = {
 
 const EFX_MAP: Record<string, string[]> = { ...EFX };
 
-export function useBattleUIState({ rand, randInt }: RngDeps): UseBattleUIStateResult {
+export function useBattleUIState(): UseBattleUIStateResult {
+  // The particle count must not advance the random stream for questions or combat.
+  const { rand, randInt } = useBattleRng(0x5f3759df);
   const [phase, setPhase] = useState('menu');
   const [selIdx, setSelIdx] = useState<number | null>(null);
   const [q, setQ] = useState<BattleQuestion | null>(null);

@@ -224,7 +224,7 @@ const SCENE_MTYPE_MAP: Readonly<Record<string, string>> = {
 /** @internal — exported for testing only */
 export const MONSTERS_BY_MTYPE = new Map<string, string[]>();
 for (const mon of MONSTERS) {
-  if (BOSS_IDS.has(mon.id)) continue; // bosses are never in the scene pool
+  if (BOSS_IDS.has(mon.id) || mon.encounterOnly) continue;
   const list = MONSTERS_BY_MTYPE.get(mon.mType) || [];
   list.push(mon.id);
   MONSTERS_BY_MTYPE.set(mon.mType, list);

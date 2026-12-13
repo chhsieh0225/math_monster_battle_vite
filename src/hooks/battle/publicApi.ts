@@ -165,7 +165,6 @@ const REQUIRED_VIEW_KEYS = [
   'timerSubscribe',
   'getTimerLeft',
   'getPow',
-  'dualEff',
   'sfx',
 ] as const satisfies ReadonlyArray<keyof UseBattleView>;
 

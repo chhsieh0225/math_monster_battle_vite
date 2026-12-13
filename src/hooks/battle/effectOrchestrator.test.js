@@ -65,6 +65,17 @@ test('runPlayerLunge schedules start and settle with custom delays', () => {
   assert.equal(readyCalls, 1);
 });
 
+test('a repeated contact callback cannot spend the same attack twice', () => {
+  const queue = [];
+  let hits = 0;
+  effectOrchestrator.runAttackEffectTimeline({
+    safeTo: fn => queue.push(fn), onHit: () => hits++, hitDelay: 200, clearDelay: 500, nextDelay: 950,
+  });
+  queue[0]();
+  queue[0]();
+  assert.equal(hits, 1);
+});
+
 test('runAttackEffectTimeline only schedules provided callbacks', () => {
   const calls = [];
   const delays = [];

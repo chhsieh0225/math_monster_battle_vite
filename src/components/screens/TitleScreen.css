@@ -124,6 +124,10 @@
   gap: 10px;
   width: 100%;
 }
+.title-action-with-help{position:relative;flex:1;display:flex;min-width:0}
+.title-action-with-help .title-action-btn{padding-right:28px}
+/* Center without transform so the global button press scale cannot move the hit target. */
+.title-action-with-help .info-hint-trigger{position:absolute;right:5px;top:0;bottom:0;margin-block:auto;color:#fff}
 
 .title-action-btn {
   border: none;
@@ -137,6 +141,17 @@
   flex: 1;
   font-size: 1.0rem;
   padding: 14px 0;
+}
+
+.title-save-slot {
+  margin-bottom: 6px;
+  padding: 0 8px;
+  color: #d1fae5;
+  background: #103d3e;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid #34d399;
+  border-radius: 12px;
 }
 
 .title-action-btn-continue {

@@ -194,8 +194,6 @@ test('buildBattleCore applies sealed/risky lock rules in single battle', () => {
   const core = buildBattleCore({
     state: makeState({ sealedMove: 0, chargeReady: false }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
 
@@ -220,8 +218,6 @@ test('buildBattleCore uses pvp charge gate and ignores sealed move in pvp', () =
       chargeReady: false,
     }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
   const readyCore = buildBattleCore({
@@ -238,8 +234,6 @@ test('buildBattleCore uses pvp charge gate and ignores sealed move in pvp', () =
       chargeReady: false,
     }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
 
@@ -260,8 +254,6 @@ test('buildBattleCore returns resolved sceneKey when requested key is missing', 
       },
     }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
 
@@ -282,8 +274,6 @@ test('buildBattleCore switches dark dragon to phase-2 sprite when hp is low', ()
       bossPhase: 1,
     }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
   const phase2 = buildBattleCore({
@@ -298,8 +288,6 @@ test('buildBattleCore switches dark dragon to phase-2 sprite when hp is low', ()
       bossPhase: 2,
     }),
     compactUI: false,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
 
@@ -326,8 +314,6 @@ test('buildBattleCore switches dark dragon sub target in co-op when sub hp is lo
       eHpSub: 55,
     }),
     compactUI: true,
-    getPow: (idx) => 10 + idx,
-    dualEff: () => 1,
     scenes: TEST_SCENES,
   });
 

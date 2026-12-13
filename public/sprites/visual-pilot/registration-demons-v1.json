@@ -1,0 +1,824 @@
+{
+  "cell": [
+    512,
+    384
+  ],
+  "grid": [
+    4,
+    2
+  ],
+  "baseline": 368,
+  "poses": [
+    "idle",
+    "inhale",
+    "anticipation",
+    "strike",
+    "followThrough",
+    "recovery",
+    "recoil",
+    "bracedRecovery"
+  ],
+  "assets": {
+    "divergence-demon-v1": {
+      "key": "divergence_demon",
+      "file": "divergence-demon-v1.webp",
+      "source": "divergence-demon.png",
+      "sourceSha256": "2b61bfb35bfb7c47b4ecf8ba2acf5605b91b85c5384456c25ea2889444ffe9b7",
+      "sha256": "0cb4f36a9a68cbf0a9b344506f15a5f3cbdf3caea58f99b1d9ebb33d83e417fd",
+      "bytes": 241160,
+      "quality": 92,
+      "uniformScale": 1,
+      "footX": 237,
+      "bounds": [
+        88,
+        97,
+        424,
+        368
+      ],
+      "frames": [
+        {
+          "index": 0,
+          "sourceCrop": [
+            0,
+            0,
+            449,
+            452
+          ],
+          "tightCrop": [
+            114,
+            111,
+            367,
+            382
+          ],
+          "sourceFootX": 114,
+          "offset": [
+            123,
+            97
+          ],
+          "size": [
+            253,
+            271
+          ],
+          "visibleBounds": [
+            124,
+            98,
+            374,
+            368
+          ],
+          "rgbaSha256": "334a90e7be62bd8d2d7269084ef7eead54cfa91a8a683584da4c7f8d45ec5e13"
+        },
+        {
+          "index": 1,
+          "sourceCrop": [
+            448,
+            0,
+            873,
+            452
+          ],
+          "tightCrop": [
+            532,
+            111,
+            782,
+            382
+          ],
+          "sourceFootX": 118,
+          "offset": [
+            119,
+            97
+          ],
+          "size": [
+            250,
+            271
+          ],
+          "visibleBounds": [
+            120,
+            97,
+            368,
+            367
+          ],
+          "rgbaSha256": "72b5e70575780f5ab6c8ef9ab6471769a664519ff3473552485b9ca315249b2b"
+        },
+        {
+          "index": 2,
+          "sourceCrop": [
+            872,
+            0,
+            1312,
+            452
+          ],
+          "tightCrop": [
+            962,
+            114,
+            1231,
+            379
+          ],
+          "sourceFootX": 140,
+          "offset": [
+            97,
+            103
+          ],
+          "size": [
+            269,
+            265
+          ],
+          "visibleBounds": [
+            98,
+            104,
+            365,
+            368
+          ],
+          "rgbaSha256": "7205c98e3ed0f9547186816180a67a0bd00fbc3d3a44ed61324fbb31de97d76e"
+        },
+        {
+          "index": 3,
+          "sourceCrop": [
+            1311,
+            0,
+            1774,
+            452
+          ],
+          "tightCrop": [
+            1392,
+            121,
+            1700,
+            377
+          ],
+          "sourceFootX": 120,
+          "offset": [
+            117,
+            112
+          ],
+          "size": [
+            308,
+            256
+          ],
+          "visibleBounds": [
+            118,
+            113,
+            424,
+            368
+          ],
+          "rgbaSha256": "b53ac65a3c74db451d829ae099d78327695280cd7c16385ae4d800107c7bf6ff"
+        },
+        {
+          "index": 4,
+          "sourceCrop": [
+            0,
+            451,
+            465,
+            887
+          ],
+          "tightCrop": [
+            90,
+            548,
+            392,
+            775
+          ],
+          "sourceFootX": 135,
+          "offset": [
+            102,
+            141
+          ],
+          "size": [
+            302,
+            227
+          ],
+          "visibleBounds": [
+            103,
+            141,
+            403,
+            367
+          ],
+          "rgbaSha256": "8daad2063e7b17180a790b1e462febd7378683d002d013106c8590db8d01ff99"
+        },
+        {
+          "index": 5,
+          "sourceCrop": [
+            464,
+            451,
+            893,
+            887
+          ],
+          "tightCrop": [
+            537,
+            521,
+            799,
+            781
+          ],
+          "sourceFootX": 115,
+          "offset": [
+            122,
+            108
+          ],
+          "size": [
+            262,
+            260
+          ],
+          "visibleBounds": [
+            123,
+            108,
+            383,
+            368
+          ],
+          "rgbaSha256": "dc9357a30e53eeb8744bc4231699b812680793ca9a4fc2bd331487c185a29fa2"
+        },
+        {
+          "index": 6,
+          "sourceCrop": [
+            892,
+            451,
+            1321,
+            887
+          ],
+          "tightCrop": [
+            986,
+            524,
+            1241,
+            774
+          ],
+          "sourceFootX": 150,
+          "offset": [
+            87,
+            118
+          ],
+          "size": [
+            255,
+            250
+          ],
+          "visibleBounds": [
+            88,
+            118,
+            341,
+            368
+          ],
+          "rgbaSha256": "2aba36f6e3ae0690e7f0095dda2a32bf4bbe53e46ee58b2fa800b644aed37bfa"
+        },
+        {
+          "index": 7,
+          "sourceCrop": [
+            1320,
+            451,
+            1774,
+            887
+          ],
+          "tightCrop": [
+            1401,
+            520,
+            1661,
+            776
+          ],
+          "sourceFootX": 135,
+          "offset": [
+            102,
+            112
+          ],
+          "size": [
+            260,
+            256
+          ],
+          "visibleBounds": [
+            103,
+            113,
+            361,
+            368
+          ],
+          "rgbaSha256": "d6d3a8493226df1e8675917d414aadd03ddd6cc13d4722b33f14a5206e7d0fde"
+        }
+      ]
+    },
+    "manifold-demon-v1": {
+      "key": "manifold_demon",
+      "file": "manifold-demon-v1.webp",
+      "source": "manifold-demon.png",
+      "sourceSha256": "989fb2233d07c9e223c6a34edda07d067f0ac857a28dcf874bbffff6da2ab997",
+      "sha256": "403f3a00ca670cb9529e20386b28fb2997ce628d17fc238b1ef5fc343f4be26e",
+      "bytes": 338982,
+      "quality": 92,
+      "uniformScale": 0.9142857142857143,
+      "footX": 254,
+      "bounds": [
+        71,
+        17,
+        442,
+        368
+      ],
+      "frames": [
+        {
+          "index": 0,
+          "sourceCrop": [
+            0,
+            0,
+            459,
+            447
+          ],
+          "tightCrop": [
+            105,
+            44,
+            403,
+            428
+          ],
+          "sourceFootX": 133,
+          "offset": [
+            132,
+            17
+          ],
+          "size": [
+            272,
+            351
+          ],
+          "visibleBounds": [
+            133,
+            18,
+            404,
+            368
+          ],
+          "rgbaSha256": "67e300b861874bd0e321c9a49764ef406e11dd1fc8b67e44013ad0d0e79889cf"
+        },
+        {
+          "index": 1,
+          "sourceCrop": [
+            458,
+            0,
+            879,
+            447
+          ],
+          "tightCrop": [
+            515,
+            44,
+            815,
+            429
+          ],
+          "sourceFootX": 134,
+          "offset": [
+            131,
+            16
+          ],
+          "size": [
+            274,
+            352
+          ],
+          "visibleBounds": [
+            131,
+            17,
+            404,
+            368
+          ],
+          "rgbaSha256": "596fa012bd8e5c92c8697244013c5e22a4ae71eec7e1485e21a992b823b68d98"
+        },
+        {
+          "index": 2,
+          "sourceCrop": [
+            878,
+            0,
+            1297,
+            447
+          ],
+          "tightCrop": [
+            942,
+            58,
+            1219,
+            428
+          ],
+          "sourceFootX": 140,
+          "offset": [
+            126,
+            30
+          ],
+          "size": [
+            253,
+            338
+          ],
+          "visibleBounds": [
+            126,
+            30,
+            378,
+            368
+          ],
+          "rgbaSha256": "90538049c13d89e0ddbf8225f558036159becef24a03bae14ed9a2bae9d63a06"
+        },
+        {
+          "index": 3,
+          "sourceCrop": [
+            1296,
+            0,
+            1774,
+            447
+          ],
+          "tightCrop": [
+            1374,
+            65,
+            1749,
+            429
+          ],
+          "sourceFootX": 170,
+          "offset": [
+            99,
+            35
+          ],
+          "size": [
+            343,
+            333
+          ],
+          "visibleBounds": [
+            100,
+            35,
+            442,
+            367
+          ],
+          "rgbaSha256": "be92f2a1c002fd6d47176877a39d08d13c4169030bcac3273ca0944ceabcd6b0"
+        },
+        {
+          "index": 4,
+          "sourceCrop": [
+            0,
+            446,
+            491,
+            887
+          ],
+          "tightCrop": [
+            112,
+            472,
+            430,
+            844
+          ],
+          "sourceFootX": 200,
+          "offset": [
+            71,
+            28
+          ],
+          "size": [
+            291,
+            340
+          ],
+          "visibleBounds": [
+            71,
+            29,
+            361,
+            367
+          ],
+          "rgbaSha256": "a518bf53ab56d0d09a1aff5411d7ec622daee1906f176e6c43e2481b8958f474"
+        },
+        {
+          "index": 5,
+          "sourceCrop": [
+            490,
+            446,
+            917,
+            887
+          ],
+          "tightCrop": [
+            551,
+            464,
+            853,
+            844
+          ],
+          "sourceFootX": 131,
+          "offset": [
+            134,
+            21
+          ],
+          "size": [
+            276,
+            347
+          ],
+          "visibleBounds": [
+            135,
+            21,
+            409,
+            368
+          ],
+          "rgbaSha256": "1d1cee8fa76495a002758a027f0b356f56c8ba551018d41520afc28e3810c2ee"
+        },
+        {
+          "index": 6,
+          "sourceCrop": [
+            916,
+            446,
+            1329,
+            887
+          ],
+          "tightCrop": [
+            982,
+            475,
+            1255,
+            844
+          ],
+          "sourceFootX": 165,
+          "offset": [
+            103,
+            31
+          ],
+          "size": [
+            250,
+            337
+          ],
+          "visibleBounds": [
+            103,
+            32,
+            353,
+            368
+          ],
+          "rgbaSha256": "08f1542976a7ad0b47b0d8592ca2a6bbfbfcb36db7c7911a600bfc4170f2edf6"
+        },
+        {
+          "index": 7,
+          "sourceCrop": [
+            1328,
+            446,
+            1774,
+            887
+          ],
+          "tightCrop": [
+            1401,
+            503,
+            1706,
+            837
+          ],
+          "sourceFootX": 170,
+          "offset": [
+            99,
+            63
+          ],
+          "size": [
+            279,
+            305
+          ],
+          "visibleBounds": [
+            100,
+            64,
+            377,
+            368
+          ],
+          "rgbaSha256": "2ba0bd0b4ba9f39581a780d646e884c20699ede546cc81f77bc308294cec8271"
+        }
+      ]
+    },
+    "nullity-demon-v1": {
+      "key": "nullity_demon",
+      "file": "nullity-demon-v1.webp",
+      "source": "nullity-demon.png",
+      "sourceSha256": "f15ebc01f825655b6fa252cb41a1ef6d07206e2026d895eaf5a1d022127f163d",
+      "sha256": "7516b06174d4acbeadbbe07018aa24540cd9995b45ed3f45f011897ea48da9f6",
+      "bytes": 310686,
+      "quality": 92,
+      "uniformScale": 0.9263157894736842,
+      "footX": 228,
+      "bounds": [
+        57,
+        17,
+        456,
+        368
+      ],
+      "frames": [
+        {
+          "index": 0,
+          "sourceCrop": [
+            0,
+            0,
+            449,
+            468
+          ],
+          "tightCrop": [
+            79,
+            108,
+            395,
+            437
+          ],
+          "sourceFootX": 151,
+          "offset": [
+            88,
+            63
+          ],
+          "size": [
+            293,
+            305
+          ],
+          "visibleBounds": [
+            89,
+            64,
+            381,
+            367
+          ],
+          "rgbaSha256": "2af5072f1134e6199bf59918d2669db98804eba98cea86e5a669105fae7d0cb8"
+        },
+        {
+          "index": 1,
+          "sourceCrop": [
+            448,
+            0,
+            892,
+            468
+          ],
+          "tightCrop": [
+            503,
+            108,
+            840,
+            438
+          ],
+          "sourceFootX": 122,
+          "offset": [
+            115,
+            62
+          ],
+          "size": [
+            312,
+            306
+          ],
+          "visibleBounds": [
+            116,
+            62,
+            427,
+            367
+          ],
+          "rgbaSha256": "1c232c4a3e20c53933b7471fb82225ff10931ecd61d5b0c5885f40210e8fa3db"
+        },
+        {
+          "index": 2,
+          "sourceCrop": [
+            891,
+            0,
+            1286,
+            468
+          ],
+          "tightCrop": [
+            943,
+            58,
+            1250,
+            438
+          ],
+          "sourceFootX": 170,
+          "offset": [
+            71,
+            16
+          ],
+          "size": [
+            284,
+            352
+          ],
+          "visibleBounds": [
+            71,
+            17,
+            355,
+            367
+          ],
+          "rgbaSha256": "2a60b90dd21dddf50713f8d431977e79146f9a5852c48178a4d905f759e7b230"
+        },
+        {
+          "index": 3,
+          "sourceCrop": [
+            1285,
+            0,
+            1774,
+            468
+          ],
+          "tightCrop": [
+            1321,
+            156,
+            1747,
+            439
+          ],
+          "sourceFootX": 180,
+          "offset": [
+            61,
+            106
+          ],
+          "size": [
+            395,
+            262
+          ],
+          "visibleBounds": [
+            61,
+            107,
+            456,
+            368
+          ],
+          "rgbaSha256": "23b4df43dc770f24efa199927b320f94d9ddbcb4b5c612e5a1bc32f7012230c8"
+        },
+        {
+          "index": 4,
+          "sourceCrop": [
+            0,
+            467,
+            504,
+            887
+          ],
+          "tightCrop": [
+            88,
+            538,
+            484,
+            820
+          ],
+          "sourceFootX": 170,
+          "offset": [
+            71,
+            107
+          ],
+          "size": [
+            367,
+            261
+          ],
+          "visibleBounds": [
+            71,
+            108,
+            438,
+            367
+          ],
+          "rgbaSha256": "6b6786778b08238e0576f830037245f94bc886f1069d35f1c7a5c060840ab913"
+        },
+        {
+          "index": 5,
+          "sourceCrop": [
+            503,
+            467,
+            905,
+            887
+          ],
+          "tightCrop": [
+            523,
+            495,
+            841,
+            825
+          ],
+          "sourceFootX": 158,
+          "offset": [
+            82,
+            62
+          ],
+          "size": [
+            295,
+            306
+          ],
+          "visibleBounds": [
+            82,
+            63,
+            377,
+            367
+          ],
+          "rgbaSha256": "a8067a579312577b7883cee9622b0b91de01ebcdc045d881766a77380e4cbde1"
+        },
+        {
+          "index": 6,
+          "sourceCrop": [
+            904,
+            467,
+            1320,
+            887
+          ],
+          "tightCrop": [
+            968,
+            545,
+            1258,
+            821
+          ],
+          "sourceFootX": 185,
+          "offset": [
+            57,
+            112
+          ],
+          "size": [
+            269,
+            256
+          ],
+          "visibleBounds": [
+            57,
+            113,
+            326,
+            367
+          ],
+          "rgbaSha256": "036bb0e94f6f09cf31e306892ff1a098ac481c15bd4bd76b21bba0fa0ecacc63"
+        },
+        {
+          "index": 7,
+          "sourceCrop": [
+            1319,
+            467,
+            1774,
+            887
+          ],
+          "tightCrop": [
+            1380,
+            573,
+            1675,
+            818
+          ],
+          "sourceFootX": 165,
+          "offset": [
+            75,
+            141
+          ],
+          "size": [
+            273,
+            227
+          ],
+          "visibleBounds": [
+            76,
+            141,
+            347,
+            368
+          ],
+          "rgbaSha256": "8ab5534ce70c9d3e20a2ae50c14f0687f33c20ced9925f3be111806c385a5d11"
+        }
+      ]
+    }
+  }
+}

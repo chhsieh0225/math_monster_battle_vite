@@ -23,6 +23,7 @@ import type {
 } from './challenges';
 
 export type BattleMode = "single" | "coop" | "pvp" | "double";
+export type SaveSlot = 'normal' | 'timed' | 'coop';
 export type BossTactic = 'guarded' | 'force';
 export type BattleSlot = 'main' | 'sub';
 export type BattleAnimationSetter = (animation: string, slot?: BattleSlot) => void;
@@ -68,6 +69,7 @@ export type MoveVm = {
   growth: number;
   range?: [number, number];
   type: string;
+  type2?: string;
   ops?: string[];
   bg?: string;
   risky?: boolean;
@@ -212,6 +214,13 @@ export type SfxApi = {
       | 'coast'
       | 'thunder'
       | 'ironclad'
+      | 'matrix_citadel'
+      | 'divergence_furnace'
+      | 'limit_sanctum'
+      | 'orbital_court'
+      | 'mobius_cloister'
+      | 'moonfall_vale'
+      | 'nullspace_court'
       | 'graveyard'
       | 'canyon'
       | 'boss'
@@ -228,6 +237,13 @@ export type SfxApi = {
       | 'coast'
       | 'thunder'
       | 'ironclad'
+      | 'matrix_citadel'
+      | 'divergence_furnace'
+      | 'limit_sanctum'
+      | 'orbital_court'
+      | 'mobius_cloister'
+      | 'moonfall_vale'
+      | 'nullspace_court'
       | 'graveyard'
       | 'canyon'
       | 'boss'
@@ -383,11 +399,11 @@ export type UseBattleActions = {
   toggleCoopActive: () => void;
   rmD: (id: number) => void;
   rmP: (id: number) => void;
-  resumeFromSave: () => void;
+  resumeFromSave: (slot?: SaveSlot) => void;
   openWorldMap: () => void;
   startExpedition: (id: ExpeditionId) => void;
   chooseRoute: (lane: number) => void;
-  pauseExpedition: () => void;
+  pauseExpedition: () => boolean;
   setPlayerProfile: (profile: PlayerProfile) => void;
   finishSpring: (result: SpringResult) => void;
   discoverSecret: (id: SecretId) => void;
@@ -402,7 +418,6 @@ export type UseBattleView = {
   timerSubscribe: TimerSubscribe;
   getTimerLeft: () => number;
   getPow: (idx: number) => number;
-  dualEff: (move: MoveVm) => number;
   sfx: SfxApi;
 };
 

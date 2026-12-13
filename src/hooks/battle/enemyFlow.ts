@@ -17,7 +17,7 @@ import { isBattleActiveState, scheduleIfBattleActive, tryReturnToMenu } from './
 import {
   resolveBossTurnState,
   resolveEnemyAssistStrike,
-  resolveEnemyPrimaryStrike,
+  planEnemyImpact,
 } from './turnResolver.ts';
 
 type TranslatorParams = Record<string, string | number>;
@@ -160,7 +160,6 @@ type ApplyDamageArgs = {
 };
 
 const TRAIT_BALANCE = BALANCE_CONFIG.traits;
-const DAMAGE_BALANCE = BALANCE_CONFIG.damage;
 
 function formatFallback(template: string, params?: TranslatorParams): string {
   if (!params) return template;
@@ -299,12 +298,15 @@ export function runEnemyTurn({
     return !motion || motion === 'rush' || motion === 'slash' ? 'enemyAttackLunge' : 'enemySkillCast';
   };
 
-  const consumePersonalityStrike = (slot: TargetSlot): number => {
+  const planPersonality = (slot: TargetSlot) => {
+    const s = sr.current;
+    return planPersonalityAttack({ enemy: slot === 'main' ? s.enemy : s.enemySub,
+      hp: slot === 'main' ? s.eHp : s.eHpSub ?? 0, state: s.enemyBehavior?.[slot], battleMode: s.battleMode });
+  };
+  const consumePersonalityStrike = (slot: TargetSlot, plan: ReturnType<typeof planPersonality>): void => {
+    if (!plan) return;
     const s = sr.current;
     const behavior = s.enemyBehavior ?? createEnemyBehaviorState();
-    const plan = planPersonalityAttack({ enemy: slot === 'main' ? s.enemy : s.enemySub,
-      hp: slot === 'main' ? s.eHp : s.eHpSub ?? 0, state: behavior[slot], battleMode: s.battleMode });
-    if (!plan) return 1;
     const next = { ...behavior, [slot]: plan.next };
     sr.current = { ...sr.current, enemyBehavior: next };
     setEnemyBehavior(next);
@@ -315,7 +317,6 @@ export function runEnemyTurn({
     } else {
       setBText(`${s.enemySub?.name ?? ''}: ${feedback}`);
     }
-    return plan.damageScale;
   };
 
   const applyDamageToTarget = ({ s, target, dmg, label = null, color = '#ef4444', attacker = s.enemy || {}, sourceSlot = 'main', ultimate = false, critical = false, action = getEnemySkill(attacker, 0, ultimate) }: ApplyDamageArgs): number => {
@@ -355,11 +356,16 @@ export function runEnemyTurn({
         return;
       }
       const { action, disrupted } = preparedSkill('sub');
-      const skillTarget = resolvePlayerTarget(s2);
+      const target = resolvePlayerTarget(s2);
+      const defenderType = target === 'sub' ? (s2.allySub?.type || s2.starter.type) : s2.starter.type;
+      const personality = planPersonality('sub');
+      const { dmg } = resolveEnemyAssistStrike({ enemySub: s2.enemySub, starterType: defenderType, random: rand });
+      const impactPlan = resolveEnemySkillImpact(action, disrupted, dmg * (personality?.damageScale ?? 1),
+        target === 'sub' ? s2.pHpSub : s2.pHp, s2.eHpSub ?? 0, s2.enemySub.maxHp ?? 0);
       const assistText = tr(t, 'battle.enemy.assistAttack', '⚔️ {enemy} launched an assist attack!', { enemy: s2.enemySub.name || 'Enemy' });
       setBText(`${assistText} ${skillName(action)}`);
       setPhase('enemyAtk');
-      launchSkill(s2.enemySub, action, 'sub', skillTarget, 1, 380);
+      launchSkill(s2.enemySub, action, 'sub', target, 1, 380);
       effectOrchestrator.runEnemyLunge({
         safeTo: safeToIfBattleActive,
         setEAnim: (animation) => setEAnim(animation, 'sub'),
@@ -372,16 +378,10 @@ export function runEnemyTurn({
             tryReturnToBattleMenu();
             return;
           }
-          const target = skillTarget;
+          if (s3.enemySub !== s2.enemySub) return;
           consumeSkill('sub');
+          consumePersonalityStrike('sub', personality);
           const targetName = target === 'sub' ? (s3.allySub?.name || tr(t, 'battle.role.sub', 'Sub')) : (s3.starter.name || tr(t, 'battle.role.main', 'Main'));
-          const defenderType = target === 'sub' ? (s3.allySub?.type || s3.starter.type) : s3.starter.type;
-          const { dmg } = resolveEnemyAssistStrike({
-            enemySub: s3.enemySub,
-            starterType: defenderType,
-          });
-          const impactPlan = resolveEnemySkillImpact(action, disrupted, dmg * consumePersonalityStrike('sub'),
-            target === 'sub' ? s3.pHpSub : s3.pHp, s3.eHpSub ?? 0, s3.enemySub.maxHp ?? 0);
           const assistDmg = impactPlan.damage;
           const nh = applyDamageToTarget({
             s: s3,
@@ -425,14 +425,23 @@ export function runEnemyTurn({
     const s = sr.current;
     if (!s.enemy || !s.starter) return;
     const { action, disrupted } = preparedSkill('main');
-    const skillTarget = resolvePlayerTarget(s);
+    const target = resolvePlayerTarget(s);
+    const defenderType = target === 'sub' ? (s.allySub?.type || s.starter.type) : s.starter.type;
+    const personality = planPersonality('main');
+    const blocked = target === 'main' && s.specDef;
+    const impactPlan = blocked ? null : planEnemyImpact({
+      enemy: s.enemy, enemyHp: s.eHp, starterType: defenderType, bossPhase: bp, random: rand, chance,
+      action, disrupted, targetHp: target === 'sub' ? s.pHpSub : s.pHp, personalityScale: personality?.damageScale ?? 1,
+    });
+    const reflected = blocked && (defenderType ?? 'grass') === 'grass'
+      ? applyBossDamageReduction(calcEnemyDamage(s.enemy.atk || 0, TRAIT_BALANCE.specDef.grassReflectScale, rand), s.enemy.id) : 0;
     const attackText = `${s.enemy.name || 'Enemy'} · ${skillName(action)}`;
     setBText(disrupted ? `${attackText} · ${tr(t, 'battle.enemySkill.weakened', 'Disrupted: damage reduced')}` : attackText);
     if (getPersonalityCue({ enemy: s.enemy, hp: s.eHp, state: s.enemyBehavior?.main, battleMode: s.battleMode }) === 'rage') {
       setBText(`${attackText} · ${tr(t, 'battle.personality.rageAttack', '{enemy} unleashes rage, leaving an opening!', { enemy: s.enemy.name || 'Enemy' })}`);
     }
     setPhase('enemyAtk');
-    launchSkill(s.enemy, action, 'main', skillTarget, bp, 500);
+    launchSkill(s.enemy, action, 'main', target, bp, 500);
     effectOrchestrator.runEnemyLunge({
       safeTo: safeToIfBattleActive,
       setEAnim,
@@ -440,14 +449,13 @@ export function runEnemyTurn({
       onStrike: () => {
         if (!isBattleActive()) return;
         const s2 = sr.current;
-        const target = skillTarget;
+        if (s2.enemy !== s.enemy) return;
         consumeSkill('main');
         const targetName = target === 'sub' ? (s2.allySub?.name || tr(t, 'battle.role.sub', 'Sub')) : (s2.starter?.name || tr(t, 'battle.role.main', 'Main'));
-        const defenderType = target === 'sub' ? (s2.allySub?.type || s2.starter?.type) : s2.starter?.type;
-        const personalityStrikeScale = consumePersonalityStrike('main');
-        if (target === 'main' && s2.specDef) {
+        consumePersonalityStrike('main', personality);
+        if (!impactPlan) {
           setAtkEffect(null);
-          const st = s2.starter?.type || 'grass';
+          const st = defenderType || 'grass';
           setSpecDef(false);
           setDefAnim(st);
           if (st === 'fire') {
@@ -525,12 +533,7 @@ export function runEnemyTurn({
               }
             }, 1800);
           } else {
-            const rawDmg = Math.round((s2.enemy?.atk || 0) * (
-              DAMAGE_BALANCE.enemyAttackVariance.min
-              + rand() * (DAMAGE_BALANCE.enemyAttackVariance.max - DAMAGE_BALANCE.enemyAttackVariance.min)
-            ));
-            const refRawDmg = Math.round(rawDmg * TRAIT_BALANCE.specDef.grassReflectScale);
-            const refDmg = applyBossDamageReduction(refRawDmg, sr.current.enemy?.id);
+            const refDmg = reflected;
             const nh = Math.max(0, sr.current.eHp - refDmg);
             setEHp(nh);
             setBText(tr(t, 'battle.specdef.grass.reflect', '🌿 Reflected attack!'));
@@ -552,34 +555,11 @@ export function runEnemyTurn({
           return;
         }
 
-        const {
-          trait,
-          scaledAtk,
-          isBlaze,
-          isCrit,
-          defEff,
-          dmg,
-        } = resolveEnemyPrimaryStrike({
-          enemy: s2.enemy,
-          enemyHp: s2.eHp,
-          starterType: defenderType,
-          bossPhase: bp,
-          chance,
-        });
-        const personalityDmg = Math.max(0, Math.round(dmg * personalityStrikeScale));
-        let finalDmg = personalityDmg;
-        if (defenderType === 'steel') {
-          const steelWallScale = TRAIT_BALANCE.player.steelWallDamageScale;
-          const reducedDmg = Math.max(1, Math.round(personalityDmg * steelWallScale));
-          if (reducedDmg < personalityDmg) {
-            finalDmg = reducedDmg;
-            setEffMsg({ text: tr(t, 'battle.effect.steelWall', '🛡️ Steel Wall reduced damage!'), color: '#94a3b8' });
-            safeToIfBattleActive(() => setEffMsg(null), 1500);
-          }
+        const { trait, scaledAtk, isBlaze, isCrit, defEff, damage: finalDmg, counter: counterDmg } = impactPlan;
+        if (impactPlan.steelWall) {
+          setEffMsg({ text: tr(t, 'battle.effect.steelWall', '🛡️ Steel Wall reduced damage!'), color: '#94a3b8' });
+          safeToIfBattleActive(() => setEffMsg(null), 1500);
         }
-        const impactPlan = BOSS_IDS.has(s2.enemy?.id ?? '') ? { damage: finalDmg, heal: 0 }
-          : resolveEnemySkillImpact(action, disrupted, finalDmg, target === 'sub' ? s2.pHpSub : s2.pHp, s2.eHp, s2.enemy?.maxHp ?? 0);
-        finalDmg = impactPlan.damage;
         const nh = applyDamageToTarget({
           s: s2,
           target,
@@ -621,22 +601,17 @@ export function runEnemyTurn({
           return;
         }
 
-        if (defenderType === 'steel' && chance(TRAIT_BALANCE.player.steelCounterChance)) {
-          const counterRaw = Math.round(finalDmg * TRAIT_BALANCE.player.steelCounterScale);
-          const counterCap = Math.max(0, Math.round(TRAIT_BALANCE.player.steelCounterCap));
-          const rawCounterDmg = Math.max(0, Math.min(counterCap || counterRaw, counterRaw));
-          const counterDmg = applyBossDamageReduction(rawCounterDmg, s2.enemy?.id);
-          if (counterDmg > 0) {
-            const enemyHpAfterCounter = Math.max(0, sr.current.eHp - counterDmg);
-            setEHp(enemyHpAfterCounter);
-            addD(`⚙️-${counterDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#94a3b8');
-            setEffMsg({ text: tr(t, 'battle.effect.steelCounter', '⚙️ Steel Counter!'), color: '#94a3b8' });
-            safeToIfBattleActive(() => setEffMsg(null), 1500);
-            sfx.play('specDef');
-            if (enemyHpAfterCounter <= 0) {
-              safeToIfBattleActive(() => handleVictory(tr(t, 'battle.victory.verb.steelCounter', 'was defeated by steel counter')), 800);
-              return;
-            }
+        if (counterDmg > 0) {
+          const enemyHpAfterCounter = Math.max(0, sr.current.eHp - counterDmg);
+          sr.current = { ...sr.current, eHp: enemyHpAfterCounter };
+          setEHp(enemyHpAfterCounter);
+          addD(`⚙️-${counterDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#94a3b8');
+          setEffMsg({ text: tr(t, 'battle.effect.steelCounter', '⚙️ Steel Counter!'), color: '#94a3b8' });
+          safeToIfBattleActive(() => setEffMsg(null), 1500);
+          sfx.play('specDef');
+          if (enemyHpAfterCounter <= 0) {
+            safeToIfBattleActive(() => handleVictory(tr(t, 'battle.victory.verb.steelCounter', 'was defeated by steel counter')), 800);
+            return;
           }
         }
 
@@ -650,7 +625,7 @@ export function runEnemyTurn({
           }, 600);
         }
 
-        if (trait === 'curse' && chance(TRAIT_BALANCE.enemy.curseApplyChance)) {
+        if (impactPlan.curse) {
           setCursed(true);
           safeToIfBattleActive(() => {
             addD(tr(t, 'battle.tag.curse', '💀Curse'), fxt().playerAbove.x, fxt().playerAbove.y, '#a855f7');
@@ -658,11 +633,16 @@ export function runEnemyTurn({
           }, 600);
         }
 
-        if (trait === 'swift' && chance(TRAIT_BALANCE.enemy.swiftExtraAttackChance)) {
+        if (impactPlan.swift) {
           safeToIfBattleActive(() => {
             if (!isBattleActive()) return;
             const extra = getEnemySkill({}, 0);
-            const target2 = resolvePlayerTarget(sr.current);
+            const followUp = sr.current;
+            const target2 = resolvePlayerTarget(followUp);
+            const type = target2 === 'sub' ? (followUp.allySub?.type || followUp.starter?.type) : followUp.starter?.type;
+            const first = getEff(followUp.enemy?.mType, type);
+            const second = followUp.enemy?.mType2 ? getEff(followUp.enemy.mType2, type) : first;
+            const dmg2 = calcEnemyDamage(scaledAtk, Math.max(first, second), rand);
             setBText(`${tr(t, 'battle.enemy.swiftExtra', '⚡ {enemy} attacks again!', { enemy: s2.enemy?.name || 'Enemy' })} · ${skillName(extra)}`);
             launchSkill(s2.enemy ?? {}, extra, 'main', target2, bp, 500);
             effectOrchestrator.runEnemyLunge({
@@ -672,10 +652,7 @@ export function runEnemyTurn({
                 if (!isBattleActive()) return;
                 const s3 = sr.current;
                 const target2Name = target2 === 'sub' ? (s3.allySub?.name || tr(t, 'battle.role.sub', 'Sub')) : (s3.starter?.name || tr(t, 'battle.role.main', 'Main'));
-                const defenderType2 = target2 === 'sub' ? (s3.allySub?.type || s3.starter?.type) : s3.starter?.type;
-                const swiftEff1 = getEff(s3.enemy?.mType, defenderType2);
-                const swiftEff2 = s3.enemy?.mType2 ? getEff(s3.enemy.mType2, defenderType2) : 0;
-                const dmg2 = calcEnemyDamage(scaledAtk, Math.max(swiftEff1, swiftEff2 || swiftEff1));
+                if (s3.enemy !== followUp.enemy) return;
                 const nh2 = applyDamageToTarget({
                   s: s3,
                   target: target2,
@@ -784,6 +761,9 @@ export function runEnemyTurn({
       const bossName = s.enemy?.name || tr(t, 'battle.word.boss', 'Boss');
       const action = getEnemySkill(s.enemy, 0, true);
       const move = skillName(action);
+      const releaseScale = s.enemy.id === 'boss_sword_god'
+        ? TRAIT_BALANCE.boss.swordGodReleaseScale : TRAIT_BALANCE.boss.releaseAttackScale;
+      const bigDmg = Math.round((s.enemy.atk || 0) * releaseScale);
       const target = resolvePlayerTarget(s);
       setBText(tr(t, 'battle.boss.release', '{name} unleashes {move}!', { name: bossName, move }));
       sfx.play('bossBoom');
@@ -797,10 +777,7 @@ export function runEnemyTurn({
           if (!isBattleActive()) return;
           const s2 = sr.current;
           const targetName = target === 'sub' ? (s2.allySub?.name || tr(t, 'battle.role.sub', 'Sub')) : (s2.starter?.name || tr(t, 'battle.role.main', 'Main'));
-          const releaseScale = s2.enemy?.id === 'boss_sword_god'
-            ? TRAIT_BALANCE.boss.swordGodReleaseScale
-            : TRAIT_BALANCE.boss.releaseAttackScale;
-          const bigDmg = Math.round((s2.enemy?.atk || 0) * releaseScale);
+          if (s2.enemy !== s.enemy) return;
           const nh = applyDamageToTarget({
             s: s2,
             target,

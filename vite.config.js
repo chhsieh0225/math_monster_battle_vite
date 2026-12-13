@@ -16,13 +16,14 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,json,svg,ico,webmanifest}'],
         // Offline art QA metadata is not used by the game runtime.
         globIgnores: ['sprites/visual-pilot/registration-*.json', 'assets/tidal-pixi-*.js',
-          'assets/tidalRenderer-*.js', 'assets/painted-skills-*.js', 'assets/TidalPilot-*.*'],
+          'assets/tidalRenderer-*.js', 'assets/painted-skills-*.js', 'assets/TidalPilot-*.*',
+          'assets/knight-rig-*.js', 'assets/KnightRigPilot-*.*'],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         // Google Fonts：runtime cache，避免 precache 外部資源失敗阻擋安裝
         runtimeCaching: [
           {
             // Warm GPU effects in battle, not during the title's first load.
-            urlPattern: /\/assets\/(?:tidal-pixi|tidalRenderer|painted-skills|TidalPilot)-.*\.(?:js|css)$/,
+            urlPattern: /\/assets\/(?:tidal-pixi|tidalRenderer|painted-skills|TidalPilot|knight-rig|KnightRigPilot)-.*\.(?:js|css)$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'game-optional-vfx',
@@ -42,7 +43,7 @@ export default defineConfig({
           },
           {
             // BGM/SE：避免全量 precache，改為按需快取。
-            urlPattern: /\/musics\/.*\.mp3$/i,
+            urlPattern: /\/musics\/.*\.(?:mp3|m4a)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'game-bgm-assets',
@@ -97,7 +98,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (/\/src\/components\/effects\/(?:paintedSkill(?:Renderer|Art)|signatureSkill(?:Art|Motion)|skillPigment(?:Art|Motion))\.ts$/.test(id)) return 'painted-skills'
+          if (/\/src\/components\/effects\/knightRig(?:Model|Renderer)\.ts$/.test(id)) return 'knight-rig'
+          if (/\/src\/components\/effects\/(?:paintedSkill(?:Renderer|Art)|signatureSkill(?:Art|Motion)|skillPigment(?:Art|Motion)|iceSkillArt|solarSkill|guardianSkillRadiance)\.ts$/.test(id)) return 'painted-skills'
           if (id.endsWith('/src/components/effects/tidalRenderer.ts')) return 'tidalRenderer'
           if (id.includes('node_modules/pixi.js') || id.includes('node_modules/@pixi/')) {
             return 'tidal-pixi'

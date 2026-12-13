@@ -14,6 +14,8 @@ import type { getShadowWard } from '../../../utils/combatTactics.ts';
 import { BALANCE_CONFIG } from '../../../data/balanceConfig.ts';
 import { personalityMoveKey, planPersonalityHit, type PersonalityContext } from '../../../data/enemyPersonalities.ts';
 import type { MoveRuntime } from './buildBattleCore';
+import { battlefieldResponse, battlefieldSafeMove, type BattlefieldState } from '../../../data/battlefields.ts';
+import InfoHint from '../../ui/InfoHint.tsx';
 
 type TranslatorParams = Record<string, string | number>;
 type Translator = (key: string, fallback?: string, params?: TranslatorParams) => string;
@@ -53,6 +55,7 @@ type BattleMoveMenuProps = {
   moveRuntime: MoveRuntime[];
   inventory: InventoryData;
   bossIntent?: BossIntent | null;
+  battlefield?: BattlefieldState | null;
   personalityContext?: PersonalityContext;
   enemySkillContext?: { enemy: EnemySkillActor; state: EnemySkillSlot };
   shadowWard?: ReturnType<typeof getShadowWard>;
@@ -99,6 +102,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
   moveRuntime,
   inventory,
   bossIntent,
+  battlefield,
   personalityContext,
   enemySkillContext,
   shadowWard,
@@ -117,6 +121,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
 }: BattleMoveMenuProps) {
   const enemyAction = enemySkillContext && getEnemySkill(enemySkillContext.enemy, enemySkillContext.state.turn,
     bossIntent?.charging || bossIntent?.event === 'start_charge');
+  const safeFieldMove = battlefieldSafeMove(moveRuntime.find(entry => entry.sealed)?.i);
   const [bossTactic, setBossTactic] = useState<BossTactic>('guarded');
   const specDefItemName = resolveSpecDefItemName(activeStarter.type, t);
   const resource = planElementTactic(activeStarter.id, battleMode, 0, tideStack, staticStack);
@@ -128,7 +133,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
   const handleUseItem = useCallback((itemId: ItemId) => {
     onUseItem(itemId);
   }, [onUseItem]);
-  const moveVisuals = useMemo(() => moveRuntime.map(({ m, i, sealed, locked, lv, pw, atCap, eff, moveProgressPct }) => {
+  const moveVisuals = useMemo(() => moveRuntime.map(({ m, i, sealed, locked, lv, hitLevel = lv, pw, atCap, eff, moveProgressPct }) => {
     const moveBtnStyle: BattleCssVars = {
       '--move-bg': locked
         ? 'rgba(255,255,255,0.03)'
@@ -148,6 +153,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
       '--move-cursor': locked ? 'default' : 'pointer',
       '--move-enter-delay': `${i * 0.05}s`,
       '--move-name-color': locked ? '#94a3b8' : m.color,
+      '--move-help-color': locked ? '#cbd5e1' : '#475569',
       '--move-desc-color': locked ? '#64748b' : '#94a3b8',
       '--move-power-color': lv > 1 ? m.color : 'inherit',
     };
@@ -164,6 +170,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
       sealed,
       locked,
       lv,
+      hitLevel,
       pw,
       atCap,
       eff,
@@ -175,6 +182,14 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
 
   return (
     <div className={`battle-menu-wrap${bossIntent ? ' has-boss-intent' : ''}`}>
+      {battlefield && <div className="battle-field-info" data-active={battlefield.active} style={{ '--field-color': battlefield.color } as CSSProperties}>
+        <strong>{t(`battle.field.${battlefield.id}`, battlefield.name)}</strong><span role="status">{battlefield.active
+          ? t('battle.field.active', 'Resonance active') : t('battle.field.next', 'Resonance in {turns} enemy actions', { turns: battlefield.turnsUntil })}</span>
+        <InfoHint label={t('ui.help.field', 'Battlefield rules')}>
+          <p>{t('battle.field.rule', 'During resonance, selected hits deal 6% less damage (max 3). The shelter move ignores this. No HP drain or shorter timer.')}</p>
+          <p>{t(battlefield.reward === 'heal' ? 'battle.field.rewardHeal' : 'battle.field.rewardPower', '', { types: battlefield.counters.map(type => t(`type.${type}`, type)).join(' / ') })}</p>
+        </InfoHint>
+      </div>}
       {battleMode !== 'pvp' && (activeStarter.id === 'fire' || resource || enemyExposed || shattered) && <div className="battle-menu-hint battle-tactic-state" data-element={resource?.kind} role="status">
         {activeStarter.id === 'fire' && <span>{t('battle.tactics.burn', undefined, { stacks: burnStack, max: BALANCE_CONFIG.traits.player.burnMaxStacks })}</span>}
         {resource && <span>{t(`battle.tactics.${resource.kind}.resource`, '{stacks}/{max}', { stacks: resource.before, max: resource.max })}</span>}
@@ -183,8 +198,11 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
       </div>}
       {battleMode !== 'pvp' && !bossIntent && enemyAction && <section className="battle-enemy-skill-intent" data-disrupted={enemySkillContext?.state.disrupted || undefined} aria-live="polite">
         <strong>{t('battle.enemySkill.next', 'Next: {move}', { move: t(enemySkillNameKey(enemyAction), enemyAction.name) })}</strong>
-        <span>{t(`battle.enemySkill.${enemyAction.kind}`, '', { power: enemyAction.power })}</span>
-        {enemyAction.kind !== 'basic' && <small>{t(enemySkillContext?.state.disrupted ? 'battle.enemySkill.weakened' : 'battle.enemySkill.counter')}</small>}
+        {enemySkillContext?.state.disrupted && <span>{t('battle.enemySkill.weakenedShort', 'Disrupted')}</span>}
+        <InfoHint label={t('ui.help.enemy', 'Enemy action and counters')}>
+          <p>{t(`battle.enemySkill.${enemyAction.kind}`, '', { power: enemyAction.power })}</p>
+          {enemyAction.kind !== 'basic' && <p>{t(enemySkillContext?.state.disrupted ? 'battle.enemySkill.weakened' : 'battle.enemySkill.counter')}</p>}
+        </InfoHint>
       </section>}
       {isCoopBattle && (
         <div className="battle-menu-hint">
@@ -207,18 +225,19 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
 
       {bossIntent && (
         <section className={`battle-intent ${bossIntent.charging ? 'is-charging' : ''}`} aria-label={t('battle.intent.title')}>
-          {enemyAction && <strong>{t('battle.enemySkill.next', 'Next: {move}', { move: t(enemySkillNameKey(enemyAction), enemyAction.name) })}</strong>}
           <div className="battle-intent-head" role="status">
-            <span className="battle-intent-label">{t('battle.intent.title')}</span>
+            {enemyAction && <span>{t(enemySkillNameKey(enemyAction), enemyAction.name)}</span>}
             <strong>{t(`battle.intent.${bossIntent.event}`, bossIntent.event)}</strong>
+            <InfoHint label={t('ui.help.boss', 'Boss tactics')}>
+              <p>{t(bossIntent.charging ? 'battle.tactic.rule' : 'battle.intent.conditional')}</p>
+              {shadowWard && <p>{t(shadowWard.open ? 'battle.ward.openHelp' : 'battle.ward.help')}</p>}
+            </InfoHint>
           </div>
           {shadowWard && <div className={`battle-ward ${shadowWard.open ? 'is-open' : ''}`} role="status">
             <strong>{shadowWard.open
               ? t('battle.ward.open', undefined, { bonus: Math.round((shadowWard.damageScale - 1) * 100) })
               : t('battle.ward.guard', undefined, { layers: shadowWard.layers })}</strong>
             <span className="battle-ward-pips" aria-hidden="true">{Array.from({ length: shadowWard.max }, (_, i) => <i key={i} className={i < shadowWard.layers ? 'is-lit' : ''} />)}</span>
-            <p>{shadowWard.open ? t('battle.ward.openHelp')
-              : t('battle.ward.help')}</p>
           </div>}
           {bossIntent.charging ? (
             <>
@@ -236,31 +255,31 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
                   );
                 })}
               </div>
-              <p className="battle-intent-note">{t('battle.tactic.rule')}</p>
             </>
-          ) : (
-            <p className="battle-intent-note">{t('battle.intent.conditional')}</p>
-          )}
+          ) : null}
         </section>
       )}
 
       <div className="battle-menu-grid">
-        {moveVisuals.map(({ m, i, sealed, locked, lv, pw, atCap, eff, moveBtnStyle, moveLevelBadgeStyle, moveProgressStyle }) => {
-          const mastery = getSkillMastery(lv);
+        {moveVisuals.map(({ m, i, sealed, locked, lv, hitLevel, pw, atCap, eff, moveBtnStyle, moveLevelBadgeStyle, moveProgressStyle }) => {
+          const mastery = getSkillMastery(hitLevel);
+          const multiplier = eff === 1 ? '' : ` ×${Number(eff.toFixed(2))}`;
+          const fieldResponse = battlefieldResponse(battlefield, m.type, i, safeFieldMove, m.type2);
           const fireTactic = getFireTactic(activeStarter.id, battleMode, i);
           const tactic = planFireTactic(fireTactic, burnStack, enemyExposed);
           const element = planElementTactic(activeStarter.id, battleMode, i, tideStack, staticStack);
-          const nature = planNatureTactic(activeStarter.id, battleMode, i, lv, enemyExposed, shattered);
+          const nature = planNatureTactic(activeStarter.id, battleMode, i, hitLevel, enemyExposed, shattered);
           const personalityHit = personalityContext && !locked ? planPersonalityHit({
             ...personalityContext, battleMode, moveKey: personalityMoveKey(activeStarter, i), moveName: m.name,
             canVary: moveRuntime.filter((entry) => !entry.locked).length > 1,
           }) : null;
           return (
+            <div className="battle-move-card" key={i} style={moveBtnStyle}>
             <button
+              type="button"
               className={`battle-menu-btn ${locked ? 'is-locked' : ''}`}
-              key={i}
+              disabled={locked}
               onClick={() => handleMoveSelect(i, locked)}
-              style={moveBtnStyle}
             >
               {sealed && (
                 <div className="move-sealed-mask">
@@ -269,31 +288,26 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
                   </span>
                 </div>
               )}
-              <div className="move-badge-stack">
-                {battleMode !== 'pvp' && lv > 1 && (
-                  <div
-                    className={`move-badge move-badge-level ${atCap ? 'cap' : ''}`}
-                    style={moveLevelBadgeStyle}
-                  >
-                    Lv{lv}
-                  </div>
-                )}
-                {eff > 1 && <div className="move-badge move-badge-up">{t('battle.effect.up')}</div>}
-                {eff < 1 && <div className="move-badge move-badge-down">{t('battle.effect.down')}</div>}
-              </div>
               <div className="move-name-row">
                 <span className="move-icon">{m.icon}</span>
                 <span className="move-name">{m.name}</span>
               </div>
+              <div className="move-status-tags">
+              {eff > 1 && <span className="move-badge move-badge-up">{t('battle.effect.up')}</span>}
+              {eff < 1 && <span className="move-badge move-badge-down">{t('battle.effect.down')}</span>}
+              {!locked && fieldResponse !== 'calm' && <div className={`move-field-hint is-${fieldResponse}`}>
+                {t(`battle.field.short.${fieldResponse}`, fieldResponse)}
+              </div>}
               {personalityHit && personalityHit.damageScale !== 1 && <div className={`move-personality-hint ${personalityHit.damageScale < 1 ? 'is-guarded' : 'is-opening'}`}>
                 {t(`battle.personality.move.${personalityHit.feedback}`, '', {
                   percent: Math.round(Math.abs(personalityHit.damageScale - 1) * 100),
                 })}
               </div>}
               {!locked && enemySkillContext && canDisruptEnemySkill(enemySkillContext.enemy, enemySkillContext.state, i, eff, battleMode) && <div className="move-personality-hint is-opening">{t('battle.enemySkill.breaker')}</div>}
+              </div>
               <div className="move-desc-row">
-                {describeMoveForGrade(m, playerGrade, battleMode, t)} · {t('battle.power')} <b className="move-power">{pw}</b>
-                {eff > 1 ? ' ×1.5' : eff < 1 ? ' ×0.6' : ''}
+                {t('battle.power')} <b className="move-power">{pw}</b>
+                {multiplier}
                 {m.risky && battleMode === 'pvp' && !chargeReadyDisplay && ` ${t('battle.risky.lockedPvp')}`}
                 {m.risky && battleMode === 'pvp' && chargeReadyDisplay && ` ${t('battle.risky.readyPvp')}`}
                 {m.risky && !chargeReady && battleMode !== 'pvp' && ` ${t('battle.risky.locked')}`}
@@ -306,6 +320,13 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
                   <div className="move-progress-fill" style={moveProgressStyle} />
                 </div>
               )}
+            </button>
+            <InfoHint label={`${m.name} · ${t('ui.help.details', 'Details')}`} className="move-help">
+              {sealed && <p>{t('battle.sealed', undefined, { turns: sealedTurns })}</p>}
+              <p>{describeMoveForGrade(m, playerGrade, battleMode, t)}</p>
+              {battleMode !== 'pvp' && <p><span className={`move-badge move-badge-level ${atCap ? 'cap' : ''}`} style={moveLevelBadgeStyle}>Lv{lv}{hitLevel > lv && ` → ${hitLevel}`}</span>
+                {' · '}{t('battle.power')} {pw}{multiplier}</p>}
+              {!locked && fieldResponse !== 'calm' && <p>{t(`battle.field.move.${fieldResponse}`, fieldResponse)}</p>}
               {fireTactic ? <div className="move-tactic" data-ready={tactic.consumedStacks > 0 || undefined}>
                 {t(`battle.tactics.move.${fireTactic}`, fireTactic, {
                   bonus: tactic.bonusDamage, stacks: tactic.consumedStacks,
@@ -328,15 +349,15 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
                   expose: Math.round((BALANCE_CONFIG.tactics.exposedScale - 1) * 100),
                   shatter: Math.round((nature.shatterScale - 1) * 100),
                 })}
-              </div> : battleMode !== 'pvp' && <div className="move-mastery" data-mastery={mastery.tier}
-                title={mastery.nextLevel
-                  ? t('battle.skill.next', undefined, { level: mastery.nextLevel })
-                  : t('battle.skill.complete')}>
+              </div> : battleMode !== 'pvp' && <div className="move-mastery" data-mastery={mastery.tier}>
                 <span className="move-mastery-pips" aria-hidden="true">{[1, 2, 3].map((tier) => <i key={tier} className={tier <= mastery.tier ? 'is-lit' : ''} />)}</span>
                 <span>{t(`battle.skill.tier.${mastery.tier}`, 'Skill form')}</span>
-                <span className="move-mastery-next">{mastery.nextLevel ? `Lv.${mastery.nextLevel}` : 'MAX'}</span>
+                <span className="move-mastery-next">{mastery.nextLevel
+                  ? t('battle.skill.next', undefined, { level: mastery.nextLevel })
+                  : t('battle.skill.complete')}</span>
               </div>}
-            </button>
+            </InfoHint>
+            </div>
           );
         })}
       </div>

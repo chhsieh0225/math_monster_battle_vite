@@ -1,8 +1,8 @@
-import { clamp01, getPaintedFrame, tidalSeed } from './skillEffectModel.ts';
+import { clamp01, getPaintedFrame, getSkillBeat, tidalSeed } from './skillEffectModel.ts';
 import type { BattleEffectClock, TidalLayout } from './skillEffectModel.ts';
 import { getSignatureArt } from './signatureSkillArt.ts';
 
-export type PlacePigment = (tile: number, x: number, y: number, width: number, height: number, rotation?: number, alpha?: number, flip?: number) => void;
+export type PlacePigment = (tile: number, x: number, y: number, width: number, height: number, rotation?: number, alpha?: number, flip?: number, additive?: boolean) => void;
 const easeOut = (value: number) => 1 - (1 - clamp01(value)) ** 3;
 
 /** Only contact events create eruptions, cuts and debris; the flight is anticipation. */
@@ -36,7 +36,6 @@ export function drawSignatureSkill(clock: BattleEffectClock, layout: TidalLayout
       ground(.35 + flight * .5, .18 + flight * .42);
       return true;
     }
-    const rise = .18 + .82 * easeOut(age / 105);
     ground(.72 + easeOut(age / 230) * .78, fade * .85);
     for (let i = 0; i < 2; i++) {
       const drift = easeOut(age / 450);
@@ -45,11 +44,14 @@ export function drawSignatureSkill(clock: BattleEffectClock, layout: TidalLayout
     }
     const count = f.tier === 1 ? 1 : 3;
     for (let i = count - 1; i >= 0; i--) {
+      const beat = getSkillBeat(f, i * 92, 0, 290);
+      if (!beat.visible || !beat.landed) continue;
+      const rise = .12 + .88 * easeOut(beat.age / 58);
       const side = i === 0 ? 0 : i === 1 ? -1 : 1;
       const h = size * (i ? .8 : 1.25) * rise;
       const w = size * (i ? .63 : .96);
       const progress = (age / 270 + i * .21) % 1;
-      frames(progress, targetX + side * size * .29, groundY - h * .41, w, h, side * .13, fade * (i ? .68 : .96), i === 1 ? -1 : 1, true);
+      frames(progress, targetX + side * size * .29, groundY - h * .41, w, h, side * .13, beat.alpha * (i ? .78 : .96), i === 1 ? -1 : 1, true);
     }
   } else if (kind === 'wolf') {
     if (!f.contact) {
@@ -63,13 +65,13 @@ export function drawSignatureSkill(clock: BattleEffectClock, layout: TidalLayout
     const count = clock.effect.skillId === 'wolf:0' ? 1 : 2;
     ground(.84 + easeOut(age / 280) * .55, fade * .32);
     for (let i = 0; i < count; i++) {
-      const local = age - i * (cross ? 65 : 38);
+      const local = age - i * (cross ? 112 : 92);
       if (local < 0) continue;
       const sweep = easeOut((local + 22) / 155);
-      const tail = 1 - clamp01((local - 140) / 220);
+      const tail = getSkillBeat(f, i * (cross ? 112 : 92), 0, 260).alpha;
       frames(sweep, b.cx, b.cy + (cross || count === 1 ? 0 : (i - .5) * size * .25),
         size * 1.15, size * (cross ? 1 : .77), (cross ? -.48 + i * 1.58 : -.23) * dir,
-        fade * tail, dir);
+        tail, dir);
     }
     const shock = 1 - clamp01(age / 210);
     put(6, b.cx, b.cy, size * (.4 + easeOut(age / 170) * .52), size * .55, -.5 * dir, shock * .64, dir);
@@ -85,20 +87,25 @@ export function drawSignatureSkill(clock: BattleEffectClock, layout: TidalLayout
         size * .85, size * .36, i ? .12 : -.12, (f.contact ? fade * .3 : .5 * Math.sin(flight * Math.PI)), i ? 1 : -1);
     }
     for (let i = count - 1; i >= 0; i--) {
+      const beat = getSkillBeat(f, i * 86, i ? 170 : 300, 150);
+      if (!beat.visible) continue;
       const side = i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2);
-      const local = Math.max(0, age - i * 22);
+      const local = Math.max(0, beat.age);
       const x = targetX + side * size * .2;
       const h = bladeHeight * (i ? .72 : 1);
-      const drop = f.contact ? 1 : clamp01((flight - .24 - i * .035) / (.76 - i * .035)) ** 2.5;
+      const drop = beat.progress ** 2.5;
       const endY = groundY - h * .435;
       const y = apex + (endY - apex) * drop;
-      const alpha = f.contact ? fade * (1 - clamp01((local - 200) / 310)) : clamp01(flight * 5);
-      put(2, x, y - h * .25, h * .28, h * (f.contact ? .7 : .5 + drop * .4), side * -.08, alpha * .34);
-      put(i ? 1 : 0, x, y + (f.contact ? easeOut(local / 80) * size * .055 : 0), h * .54, h, side * -.075, alpha);
+      const alpha = beat.alpha;
+      put(2, x, y - h * .25, h * .28, h * (beat.landed ? .7 : .5 + drop * .4), side * -.08, alpha * .34);
+      put(i ? 1 : 0, x, y + (beat.landed ? easeOut(local / 80) * size * .025 : 0), h * .54, h, side * -.075, alpha);
+      if (beat.landed) {
+        put(5, x, groundY, h * (.55 + easeOut(local / 110) * .5), h * .18, 0, alpha * .75);
+        put(4, x, groundY - h * .1, h * .76, h * .55, side * .1, alpha * Math.exp(-local / 70) * .8);
+      }
     }
     if (f.contact) {
       const burst = easeOut((age + 20) / 145);
-      put(4, targetX, groundY - size * .14, size * (1 + burst * .4), size * .73 * burst, 0, fade * .72);
       for (let i = 0; i < 2; i++) put(6, targetX + (i ? 1 : -1) * size * (.25 + burst * .3), groundY - size * .07,
         size * .75, size * .28, i ? -.15 : .15, fade * .42, i ? 1 : -1);
     }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SKILL_SETS } from '../../data/skillSets.ts';
 import { PVP_BALANCE } from '../../data/pvpBalance.ts';
+import { createSeededRandom, withRandomSource } from '../../utils/prng.ts';
 import {
   resolveBossTurnState,
   resolveEnemyAssistStrike,
@@ -33,6 +34,23 @@ test('resolveBossTurnState returns release event when boss is charging', () => {
   assert.equal(out.isBoss, true);
   assert.equal(out.nextBossTurn, 4);
   assert.equal(out.bossEvent, "release");
+});
+
+test('combat variance and criticals use the injected stream, not ambient randomness', () => {
+  function round() {
+    const random = createSeededRandom('same battle');
+    const chance = p => random() < p;
+    const enemy = { atk: 26, maxHp: 100, mType: 'water' };
+    return [
+      resolvePlayerStrike({ move: { basePower: 35, growth: 4, type: 'grass' },
+        moveIdx: 0, moveLvl: 2, streak: 2, stageBonus: 0, cursed: false,
+        enemy, playerHp: 100, bossPhase: 0, random }),
+      resolveEnemyPrimaryStrike({ enemy, enemyHp: 90, starterType: 'grass', bossPhase: 0, chance, random }),
+      resolveEnemyAssistStrike({ enemySub: enemy, starterType: 'grass', random }),
+    ];
+  }
+  const expected = round();
+  withRandomSource(() => assert.fail('ambient RNG was consumed'), () => assert.deepEqual(round(), expected));
 });
 
 test('resolveEnemyPrimaryStrike applies blaze and berserk branches', () => {
@@ -69,8 +87,7 @@ test('resolvePlayerStrike reflects fortress and curse modifiers', () => {
       enemy: { trait: "normal", mType: "grass" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: false,
@@ -85,8 +102,7 @@ test('resolvePlayerStrike reflects fortress and curse modifiers', () => {
       enemy: { trait: "fortress", mType: "grass" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: true,
@@ -109,8 +125,7 @@ test('resolvePlayerStrike applies non-PvP crit chance and anti-crit mitigation',
       enemy: { trait: "normal", mType: "fire" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: false,
@@ -125,8 +140,7 @@ test('resolvePlayerStrike applies non-PvP crit chance and anti-crit mitigation',
       enemy: { trait: "normal", mType: "fire" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: false,
@@ -144,8 +158,7 @@ test('resolvePlayerStrike applies non-PvP crit chance and anti-crit mitigation',
       enemy: { trait: "normal", mType: "fire" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: false,
@@ -159,8 +172,7 @@ test('resolvePlayerStrike applies non-PvP crit chance and anti-crit mitigation',
       enemy: { trait: "normal", mType: "grass" },
       moveIdx: 0,
       moveLvl: 2,
-      didLevel: false,
-      maxPower: 80,
+      hits: 0,
       streak: 1,
       stageBonus: 0,
       cursed: false,
@@ -202,7 +214,7 @@ test('resolvePlayerStrike returns masteryBoost when collectionDamageScale > 1', 
     const withBoost = resolvePlayerStrike({
       move: { basePower: 20, growth: 2, type: 'fire' },
       enemy: { trait: 'normal', mType: 'grass' },
-      moveIdx: 0, moveLvl: 3, didLevel: false,
+      moveIdx: 0, moveLvl: 3, hits: 0,
       streak: 0, stageBonus: 0, cursed: false,
       playerHp: 100, bossPhase: 0,
       collectionDamageScale: 1.05,
@@ -212,7 +224,7 @@ test('resolvePlayerStrike returns masteryBoost when collectionDamageScale > 1', 
     const noBoost = resolvePlayerStrike({
       move: { basePower: 20, growth: 2, type: 'fire' },
       enemy: { trait: 'normal', mType: 'grass' },
-      moveIdx: 0, moveLvl: 3, didLevel: false,
+      moveIdx: 0, moveLvl: 3, hits: 0,
       streak: 0, stageBonus: 0, cursed: false,
       playerHp: 100, bossPhase: 0,
       collectionDamageScale: 1,

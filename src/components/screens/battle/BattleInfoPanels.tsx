@@ -4,6 +4,7 @@ import type { CSSProperties, RefObject } from 'react';
 import { hasSpecialTrait } from '../../../utils/traits';
 import HPBar from '../../ui/HPBar';
 import XPBar from '../../ui/XPBar';
+import InfoHint from '../../ui/InfoHint';
 import type { EnemyVm, StarterVm, UseBattleState } from '../../../types/battle';
 import { BALANCE_CONFIG } from '../../../data/balanceConfig.ts';
 import { getPersonalityCue, PERSONALITY_TACTICS, type PersonalityContext, type EnemyBehaviorState } from '../../../data/enemyPersonalities.ts';
@@ -19,16 +20,20 @@ function PersonalityIntent({ context, enemy, t, canVary, reserve = false }: {
   const cue = getPersonalityCue(context);
   if (!cue || !enemy.personality) return null;
   const message = reserve ? 'reserve' : enemy.personality.id === 'crafty' && !canVary ? 'limited' : cue;
-  return <div className="battle-personality-intent" data-cue={reserve ? 'reserve' : cue} role="status">
-    <strong>{enemy.personality.icon} {enemy.personality.name}</strong>
-    <span>{t(`battle.personality.intent.${message}`, '', {
+  const params = {
       anger: context.state?.anger ?? 0, max: PERSONALITY_TACTICS.angerHits,
       rage: Math.round((PERSONALITY_TACTICS.rageScale - 1) * 100),
       bonus: Math.round((PERSONALITY_TACTICS.openingScale - 1) * 100),
       hp: Math.round(PERSONALITY_TACTICS.timidHpRatio * 100),
       guard: Math.round((1 - PERSONALITY_TACTICS.guardScale) * 100),
       move: context.state?.watchedMoveName ?? '',
-    })}</span>
+  };
+  return <div className="battle-personality-intent" data-cue={reserve ? 'reserve' : cue}>
+    <div role="status"><strong>{enemy.personality.icon} {enemy.personality.name}</strong>
+      <span>{t(`battle.personality.short.${message}`, '', params)}</span></div>
+    <InfoHint label={enemy.personality.name}>
+      <p>{t(`battle.personality.intent.${message}`, '', params)}</p>
+    </InfoHint>
   </div>;
 }
 

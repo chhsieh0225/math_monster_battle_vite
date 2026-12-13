@@ -1,10 +1,9 @@
-import type { runStandardAnswerFlow, tryHandlePvpAnswer } from './answerFlow.ts';
+import type { tryHandlePvpAnswer } from './answerFlow.ts';
 import type { tryProcessPvpTextAdvance } from './advanceFlow.ts';
 import type { runEnemyTurn } from './enemyFlow.ts';
 
 type EnemyTurnHandlers = Parameters<typeof runEnemyTurn>[0];
 type PvpAnswerHandlers = Parameters<typeof tryHandlePvpAnswer>[0]['handlers'];
-type PlayerAnswerHandlers = Parameters<typeof runStandardAnswerFlow>[0]['handlers'];
 type PvpTurnStartHandlers = Parameters<typeof tryProcessPvpTextAdvance>[0]['handlers'];
 
 export function createEnemyTurnHandlers(deps: EnemyTurnHandlers): EnemyTurnHandlers {
@@ -87,60 +86,6 @@ export function createPvpAnswerHandlers(deps: PvpAnswerHandlers): PvpAnswerHandl
     setPvpFreezeP2: deps.setPvpFreezeP2,
     setPvpStaticP1: deps.setPvpStaticP1,
     setPvpStaticP2: deps.setPvpStaticP2,
-    t: deps.t,
-  };
-}
-
-export function createPlayerAnswerHandlers(deps: PlayerAnswerHandlers): PlayerAnswerHandlers {
-  return {
-    sr: deps.sr,
-    safeTo: deps.safeTo,
-    chance: deps.chance,
-    sfx: deps.sfx,
-    getCollectionDamageScale: deps.getCollectionDamageScale,
-    setFb: deps.setFb,
-    setTC: deps.setTC,
-    setTW: deps.setTW,
-    setStreak: deps.setStreak,
-    setPassiveCount: deps.setPassiveCount,
-    setCharge: deps.setCharge,
-    setMaxStreak: deps.setMaxStreak,
-    setSpecDef: deps.setSpecDef,
-    tryUnlock: deps.tryUnlock,
-    setMLvls: deps.setMLvls,
-    setMLvlUp: deps.setMLvlUp,
-    setMHits: deps.setMHits,
-    setPhase: deps.setPhase,
-    setPAnim: deps.setPAnim,
-    setAtkEffect: deps.setAtkEffect,
-    setEAnim: deps.setEAnim,
-    setEffMsg: deps.setEffMsg,
-    setBossCharging: deps.setBossCharging,
-    setBurnStack: deps.setBurnStack,
-    setTideStack: deps.setTideStack,
-    setEnemyExposed: deps.setEnemyExposed,
-    setEnemyBehavior: deps.setEnemyBehavior,
-    setEnemySkillState: deps.setEnemySkillState,
-    setPHp: deps.setPHp,
-    setPHpSub: deps.setPHpSub,
-    setFrozen: deps.setFrozen,
-    setShattered: deps.setShattered,
-    frozenR: deps.frozenR,
-    setStaticStack: deps.setStaticStack,
-    setEHp: deps.setEHp,
-    addD: deps.addD,
-    doEnemyTurn: deps.doEnemyTurn,
-    handleVictory: deps.handleVictory,
-    handleFreeze: deps.handleFreeze,
-    setCursed: deps.setCursed,
-    setShadowShieldCD: deps.setShadowShieldCD,
-    setFuryRegenUsed: deps.setFuryRegenUsed,
-    _endSession: deps._endSession,
-    setScreen: deps.setScreen,
-    setBText: deps.setBText,
-    handlePlayerPartyKo: deps.handlePlayerPartyKo,
-    runAllySupportTurn: deps.runAllySupportTurn,
-    setPendingTextAdvanceAction: deps.setPendingTextAdvanceAction,
     t: deps.t,
   };
 }

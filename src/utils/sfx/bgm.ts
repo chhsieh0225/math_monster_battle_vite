@@ -12,6 +12,13 @@ export type BgmTrack =
   | 'coast'
   | 'thunder'
   | 'ironclad'
+  | 'matrix_citadel'
+  | 'divergence_furnace'
+  | 'limit_sanctum'
+  | 'orbital_court'
+  | 'mobius_cloister'
+  | 'moonfall_vale'
+  | 'nullspace_court'
   | 'graveyard'
   | 'canyon'
   | 'boss'
@@ -70,6 +77,13 @@ const BGM_FILE_BY_TRACK: Partial<Record<BgmTrack, string>> = {
   coast: `${PUBLIC_BASE_URL}musics/Leviathan_s_Fury.mp3`,
   thunder: `${PUBLIC_BASE_URL}musics/Thunderclap_Dynasty.mp3`,
   ironclad: `${PUBLIC_BASE_URL}musics/Ironclad_Dominion.mp3`,
+  matrix_citadel: `${PUBLIC_BASE_URL}musics/matrix-citadel-v1.m4a`,
+  divergence_furnace: `${PUBLIC_BASE_URL}musics/divergence-furnace-v1.m4a`,
+  limit_sanctum: `${PUBLIC_BASE_URL}musics/limit-sanctum-v1.m4a`,
+  orbital_court: `${PUBLIC_BASE_URL}musics/orbital-court-v1.m4a`,
+  mobius_cloister: `${PUBLIC_BASE_URL}musics/mobius-cloister-v1.m4a`,
+  moonfall_vale: `${PUBLIC_BASE_URL}musics/moonfall-vale-v1.m4a`,
+  nullspace_court: `${PUBLIC_BASE_URL}musics/The_Sovereign_Pit.mp3`,
   graveyard: `${PUBLIC_BASE_URL}musics/Spectral_Dirge.mp3`,
   canyon: `${PUBLIC_BASE_URL}musics/Canyon_of_Titans.mp3`,
   boss_hydra: `${PUBLIC_BASE_URL}musics/Hydra_s_Unholy_Dominion.mp3`,
@@ -84,6 +98,13 @@ const SYNTH_FALLBACK_BY_TRACK: Record<BgmTrack, SynthBgmTrack> = {
   coast: 'battle',
   thunder: 'battle',
   ironclad: 'battle',
+  matrix_citadel: 'battle',
+  divergence_furnace: 'battle',
+  limit_sanctum: 'battle',
+  orbital_court: 'battle',
+  mobius_cloister: 'battle',
+  moonfall_vale: 'battle',
+  nullspace_court: 'battle',
   graveyard: 'battle',
   canyon: 'battle',
   boss: 'boss',

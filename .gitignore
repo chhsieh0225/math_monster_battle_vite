@@ -28,6 +28,7 @@ dist-ssr
 # Electron build output
 release/
 /Math Monster Brawl.app/
+/.Math Monster Brawl.previous-app/
 # Single-file copy of the latest app for other Macs (synced by Dropbox, not git).
 /Math Monster Brawl.zip
 

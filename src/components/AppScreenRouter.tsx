@@ -4,7 +4,6 @@ import type { ComponentProps, ErrorInfo, ReactNode } from 'react';
 import TitleScreen from './screens/TitleScreen';
 import SelectionScreen from './screens/SelectionScreen';
 import { screenResources } from '../utils/screenPreload.ts';
-import { hasSave as checkHasSave } from '../utils/savegame.ts';
 import { getLevelMaxHp } from '../utils/playerHp.ts';
 import { expeditionBattleCount } from '../utils/expeditionRun.ts';
 import type {
@@ -125,8 +124,6 @@ export default function AppScreenRouter({
     A.setScreen('placement');
   };
 
-  // Check for mid-run save on every render when screen is title (cheap sync read)
-  const savedGameExists = S.screen === 'title' ? checkHasSave() : false;
   // First play: a short placement check sets the child's grade before choosing a monster.
   const needsPlacement = S.playerGrade === null;
 
@@ -201,10 +198,9 @@ export default function AppScreenRouter({
         onDashboard={() => A.setScreen('dashboard')}
         onDailyChallenge={() => A.setScreen('daily_challenge')}
         onSettings={() => onOpenSettings('title')}
-        hasSavedGame={savedGameExists}
-        onContinue={() => {
+        onContinue={(slot) => {
           void V.sfx.init().catch(() => {});
-          A.resumeFromSave();
+          A.resumeFromSave(slot);
         }}
         lowPerfMode={mobile.lowPerfMode}
       />,

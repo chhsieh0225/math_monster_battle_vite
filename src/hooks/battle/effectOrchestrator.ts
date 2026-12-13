@@ -53,7 +53,10 @@ export const effectOrchestrator = {
   runEnemyLunge({ safeTo, setEAnim, onStrike, strikeDelay = 500, animation = 'enemyAttackLunge' }: EnemyLungeArgs): void {
     // Finish the visual recovery before the flow clears this slot's animation.
     setEAnim(`${animation} ${strikeDelay / 1000}s ease`);
+    let settled = false;
     safeTo(() => {
+      if (settled) return;
+      settled = true;
       setEAnim('');
       if (onStrike) onStrike();
     }, strikeDelay);
@@ -87,7 +90,14 @@ export const effectOrchestrator = {
     clearDelay,
     nextDelay,
   }: AttackEffectTimelineArgs): void {
-    if (onHit) safeTo(onHit, hitDelay);
+    if (onHit) {
+      let settled = false;
+      safeTo(() => {
+        if (settled) return;
+        settled = true;
+        onHit();
+      }, hitDelay);
+    }
     if (onClear) safeTo(onClear, clearDelay);
     if (onNext) safeTo(onNext, nextDelay);
   },

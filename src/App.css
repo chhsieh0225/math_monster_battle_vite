@@ -1,3 +1,5 @@
+@import './components/ui/InfoHint.css';
+
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:'Noto Sans TC',sans-serif;overflow:hidden;height:100vh;height:100dvh;background:#000;-webkit-user-select:none;user-select:none}
 button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}

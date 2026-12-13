@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
-import type { Dispatch } from 'react';
-import type { BattleMode, EnemyVm, ScreenName, StarterVm } from '../../types/battle';
+import type { Dispatch, MutableRefObject } from 'react';
+import type { BattleMode, EnemyVm, SaveSlot, ScreenName, StarterVm } from '../../types/battle';
 import type { BattleAction, BattleState } from './battleReducer.ts';
-import { buildSaveSnapshot, loadSave, writeSave } from '../../utils/savegame.ts';
+import { buildSaveSnapshot, loadSave, saveSlot, writeSave, type Checkpoint, type LoadedSave } from '../../utils/savegame.ts';
 import { useBattleStateRef, useStableCallback } from '../useBattleRuntime.ts';
 import { expeditionRoster, type ExpeditionRun } from '../../utils/expeditionRun.ts';
 
@@ -11,6 +11,7 @@ type SaveRuntimeState = {
 };
 
 type UseBattleSaveFlowArgs = {
+  checkpoint: MutableRefObject<Checkpoint | null>;
   battleMode: BattleMode;
   hasChallengeRun: boolean;
   starter: StarterVm | null;
@@ -31,7 +32,7 @@ type UseBattleSaveFlowArgs = {
   resetRunRuntimeState: () => void;
   initSession: (starter: StarterVm, timedMode: boolean) => void;
   setScreen: (screen: ScreenName) => void;
-  startBattle: (idx: number, roster?: EnemyVm[]) => void;
+  startBattle: (idx: number, roster?: EnemyVm[], restored?: LoadedSave) => void;
   getExpeditionRun: () => ExpeditionRun | null;
   setExpeditionRun: (run: ExpeditionRun | null) => void;
 };
@@ -39,12 +40,13 @@ type UseBattleSaveFlowArgs = {
 type UseBattleSaveFlowResult = {
   startBattleWithSave: (idx: number, roster?: EnemyVm[]) => void;
   /** Persist the run so it can resume at `nextRound` (a battle, or the map when the expedition is there). */
-  saveMidRun: (nextRound: number, roster?: EnemyVm[]) => void;
-  resumeFromSave: () => void;
+  saveMidRun: (nextRound: number, roster?: EnemyVm[]) => boolean;
+  resumeFromSave: (slot?: SaveSlot) => void;
 };
 
 export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlowResult {
   const saveMidRunContextRef = useBattleStateRef({
+    checkpoint: args.checkpoint,
     battleMode: args.battleMode,
     hasChallengeRun: args.hasChallengeRun,
     starter: args.starter,
@@ -57,9 +59,9 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
   });
   const saveMidRunImpl = useCallback((nextRound: number, roster?: EnemyVm[]) => {
     const ctx = saveMidRunContextRef.current;
-    if (ctx.battleMode === 'pvp' || ctx.hasChallengeRun) return;
-    if (!ctx.starter) return;
-    writeSave(buildSaveSnapshot({
+    const slot = saveSlot(ctx.battleMode, ctx.timedMode, ctx.hasChallengeRun);
+    if (!slot || !ctx.starter) return false;
+    const snapshot = buildSaveSnapshot({
       battleMode: ctx.battleMode,
       timedMode: ctx.timedMode,
       nextRound,
@@ -69,7 +71,10 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
       battle: ctx.battle,
       enemies: roster ?? ctx.enemies,
       expedition: ctx.battleMode === 'single' ? ctx.getExpeditionRun() : null,
-    }));
+    });
+    if (!writeSave(snapshot)) return false;
+    ctx.checkpoint.current = { slot, id: snapshot.saveId ?? snapshot.ts };
+    return true;
   }, [saveMidRunContextRef]);
   const saveMidRun = useStableCallback(saveMidRunImpl);
 
@@ -79,6 +84,7 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
   });
 
   const resumeFromSaveContextRef = useBattleStateRef({
+    checkpoint: args.checkpoint,
     setBattleMode: args.setBattleMode,
     setTimedMode: args.setTimedMode,
     setEnemies: args.setEnemies,
@@ -94,8 +100,8 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
     startBattle: args.startBattle,
     setExpeditionRun: args.setExpeditionRun,
   });
-  const resumeFromSaveImpl = useCallback(() => {
-    const saved = loadSave();
+  const resumeFromSaveImpl = useCallback((slot?: SaveSlot) => {
+    const saved = loadSave(slot);
     if (!saved) return;
     const ctx = resumeFromSaveContextRef.current;
 
@@ -138,6 +144,7 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
 
     ctx.invalidateAsyncWork();
     ctx.beginRun();
+    ctx.checkpoint.current = saved.checkpoint;
     ctx.clearTimer();
     ctx.resetRunRuntimeState();
     ctx.initSession(saved.starter, saved.timedMode);
@@ -147,7 +154,7 @@ export function useBattleSaveFlow(args: UseBattleSaveFlowArgs): UseBattleSaveFlo
       return;
     }
     ctx.setScreen('battle');
-    ctx.startBattle(saved.nextRound, enemies);
+    ctx.startBattle(saved.nextRound, enemies, saved);
   }, [resumeFromSaveContextRef]);
   const resumeFromSave = useStableCallback(resumeFromSaveImpl);
 

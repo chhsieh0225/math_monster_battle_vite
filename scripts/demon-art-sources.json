@@ -1,0 +1,79 @@
+{
+  "generator": "Built-in image_gen",
+  "sourceDirectory": "docs/art/demons-v1",
+  "sources": [
+    {
+      "key": "divergence_demon",
+      "source": "divergence-demon.png",
+      "output": "divergence-demon-v1",
+      "anchorMode": "center",
+      "normalizeOpaqueAlpha": true,
+      "prompt": "Use case: stylized-concept. Asset: production 2D hand-painted fantasy RPG sprite atlas. Create ONE landscape 2048x1024 sprite sheet of ONE demon miniboss, exactly FOUR columns and TWO rows, EIGHT isolated full-body animation poses on genuine transparent alpha. Character: Divergence Wing Marquess, mathematical demon counterpart of a silver angel calculus knight. Distinct premium storybook hand-painted cel shading, fine expressive ink contour, soft brush texture, readable ornate armor, NOT pixel art, NOT photorealistic or plastic 3D. Compact heroic/chibi proportions matching polished monster battle games, menacing noble but family friendly. Obsidian black and oxblood armor with luminous ember cracks, copper-gold trim, two swept-back curved horns, a broken asymptote arc halo, TWO compact bat-like crimson membrane wings whose ribs branch like diverging graphs. One elegant scythe whose curved blade is shaped like an integral sign, orange-white cutting edge. No shield, no sword. Three-quarter facing RIGHT in all cells, attacks RIGHT. Same head torso size and equipment in all eight poses. Exact row-major poses: 1 poised floating idle with scythe held close; 2 gentle inhale slight wing lift very similar to idle; 3 coiled windup drawing scythe behind shoulder; 4 decisive rightward scythe slash with wings braced; 5 low rightward follow-through; 6 recovering toward guard; 7 hit recoil leaning backward wings tucked; 8 braced recovery with scythe across chest. All poses genuinely articulated, not duplicates. Equal cells with 15 percent CLEAR TRANSPARENT GUTTERS on all sides, every horn wing blade and foot entirely inside its own cell, smaller drawings rather than clipping. No loose effect particles, no scenery, no ground shadows, no labels, no writing, no grid lines, no watermark, no checkerboard.",
+      "anchors": [
+        114,
+        118,
+        140,
+        120,
+        135,
+        115,
+        150,
+        135
+      ],
+      "revisionPrompt": "Edit this exact demon sprite atlas, preserve same red obsidian armor and integral scythe demon identity and hand-painted quality. Correct PRODUCTION LAYOUT ONLY: redraw exactly4 columns by2 rows, eight complete full-body poses, shrink every figure to 70% of current size so a wide transparent gap surrounds each. Every figure centered within equal cell. Minimum50px transparent clearance on ALL sides of EVERY cell. No glow or loose sparks outside weapon silhouette: use thin white-hot edge contained INSIDE solid scythe blade, NO bloom or floating embers. Compact the pose5 scythe sweep to stay near torso, do not cross into pose6. All8 figures must fit entirely with large margins, full wings feet horn and halo visible. Keep original pose order and right-facing direction. Genuine transparent alpha. NO scenery, no floor shadow, no text, no labels, no grid, no watermark. Landscape 2048x1024."
+    },
+    {
+      "key": "manifold_demon",
+      "source": "manifold-demon.png",
+      "output": "manifold-demon-v1",
+      "anchorMode": "center",
+      "normalizeOpaqueAlpha": true,
+      "prompt": "Use case: stylized-concept. Production game sprite sheet: exactly FOUR columns x TWO rows, eight isolated full body drawings of the SAME mathematical demon miniboss, genuine transparent background, landscape 2048x1024. Character: Foldspace Wing Marquess, dark counterpart of an angel topology knight. Elegant sinister compact heroic/chibi armored figure, two curling ram horns, faceless dark visor with teal eyes, midnight peacock-blue plate armor with antique bronze rims, TWO compact teal bat wings with folded Mobius-strip ribbon membranes. A single linked double-ring crescent weapon held near body, a continuous twisted ribbon halo behind head. Mathematically inspired topology knot silhouette. NOT a red scythe knight or angel, no feathers. Fine hand-painted ink contour and brush textures, expressive soft cel shading, polished illustrated fantasy game style, not pixelated, not 3D plastic, no photorealism. All eight face and attack RIGHT in 3/4 view. All have same costume/anatomy/body scale. Strict row-major pose order: idle hovering ringblade guard; inhale slight wing rise nearly same as idle; coil twisting torso with ringblade pulled back; forward rightward ringblade thrust; rightward sweep followthrough; returning guard; hit recoil backward behind ringblade; low braced recovery. Real joint and wing motion. Each complete drawing MUST stay within central70% of its equal cell: generous 15% transparent gutter on ALL sides, no clipped horns/weapons, no touching neighboring figures. Keep wings compact and weapon near torso. True alpha background, no cast shadows, no floor, no detached particles, no effects, no borders, no labels, no lettering, no watermark, no checkerboard.",
+      "revisionPrompt": "Edit the attached topology demon sprite sheet. Preserve EXACT same character identity, painterly rendering, dark blue bronze armor, ram horns, teal bat wings, Mobius halo and linked ring weapon. Repair the layout and two clipped halos: recreate the eight poses in exactly 4 columns x 2 rows on a genuine transparent background, but make EVERY figure 20 percent smaller, so there is obvious 50-pixel MINIMUM clear transparent padding on ALL outer and internal cell edges. Completely redraw the top arcs of the halos so they are fully inside the image. Landscape 2048x1024. No part of any drawing can touch image boundaries. All8 complete bodies and feet. Same right-facing orientation and pose sequence (idle, inhale, windup, rightward strike, followthrough, recovery, recoil, braced recovery), uniform body scale. Pose5 must sweep weapon to the RIGHT rather than left. Exactly8 unique articulated poses. No added particles, ground shadows, text, watermarks, lines, grid or background. Change only framing/completeness and fifth pose direction, preserve visual design and hand-painted game style.",
+      "anchors": [
+        133,
+        134,
+        140,
+        170,
+        200,
+        131,
+        165,
+        170
+      ]
+    },
+    {
+      "key": "nullity_demon",
+      "source": "nullity-demon.png",
+      "output": "nullity-demon-v1",
+      "anchorMode": "center",
+      "normalizeOpaqueAlpha": true,
+      "prompt": "Use case: stylized-concept. Production sprite atlas for hand-painted 2D RPG, exactly 4 columns by 2 rows, eight distinct FULL BODY poses of ONE new demon miniboss named Nullspace Wing Marquess. Transparent alpha, landscape 2048x1024. CRITICAL lay out small figures occupying only CENTER 65% of each equal cell, abundant 17% transparent margins on EVERY SIDE. NO PART can touch outer image edge or neighbor cell. Character: heavily armored squat heroic demon, elegant imposing knight not horror; faceless visor with icy blue light, two squared swept-back horns, heavy obsidian and indigo plate armor with aged pale-gold edges, luminous cyan 3x3 matrix grid inset in chest and rectangular shield; broad tapered BLUE BLACK crystal bat wings formed from three floating angular plates each, compact partly folded; heavy straight cleaver shaped like an angular matrix bracket held in right hand, square fractured halo behind head. Distinct from scythe and ring wielders. Family-friendly, no gore, no naked body. Polished hand-painted ink outlines, soft brushwork and cel shading, readable bevels and subtle reflected cyan light, NOT pixel art, NOT plastic 3D. Three-quarter facing RIGHT in EVERY pose, consistent head and torso size. Row-major poses: 1 hovering shield-down idle; 2 nearly identical inhale slight wing tilt; 3 cleaver raised over shoulder for windup; 4 decisive rightward thrust with heavy cleaver; 5 low rightward cleaver follow-through; 6 recovering idle guard; 7 recoil behind raised matrix shield; 8 crouched braced guard. Real articulation, same equipment in all8. NO extra detached particles, no ground shadow, no scenery, no text labels, no numbers, no watermark, no checkerboard, no panel borders. Smaller drawings with lots of padding please.",
+      "anchors": [
+        151,
+        122,
+        170,
+        180,
+        170,
+        158,
+        185,
+        165
+      ]
+    }
+  ],
+  "backgrounds": [
+    {
+      "source": "divergence-furnace.png",
+      "output": "divergence-furnace-v1.webp",
+      "prompt": "Use case: stylized-concept. Asset: production landscape battle background for polished hand-painted 2D fantasy math RPG, 16:9 wide. Divergence Furnace, the infernal counterpart of a white angel's cloud integral sanctum. A ruined obsidian mathematical observatory above a volcanic abyss. Upper half background: elegant copper ribbed arches, broken circular astrolabe, distant molten rivers drawing branching diverging curves, two fine glowing asymptote-like vertical seams in the far cliffs, soot gold twilight and smoky garnet sky. Lower 55 percent: ONE broad contiguous spacious polished basalt combat platform with subtle copper inlaid curved mathematical tracks, perspective lines, warm reflected ember light; left foreground and right middle-ground are CLEAR EMPTY STANDING AREAS for game actors. No foreground objects, no pit splitting platform, no tall center monument obstructing actors. Architecture at distant upper/back edges only. Strong atmospheric depth, controlled amber/molten gold illumination, beautifully hand-brushed mineral texture, fine illustrative linework, not photorealistic, not 3D render, no neon sci-fi UI. Maintain midtone readability: not black muddy shadows, no blinding fire bloom. Family-friendly fantastical villain arena, no people, no monsters, no text, no lettering, no numbers, no HUD, no watermark. No characters baked into background."
+    },
+    {
+      "source": "mobius-cloister.png",
+      "output": "mobius-cloister-v1.webp",
+      "prompt": "Use case: stylized-concept. Production 16:9 landscape battlefield background for a polished hand-painted 2D mathematical fantasy RPG. Mobius Cloister, enemy demon counterpart of an angel's orbital courtyard. An ancient impossible stone monastery in a moonlit teal cavern, bronze Mobius ribbon bridges looping behind distant arches, continuous twisted torus structures, stairways reconnecting in surprising directions ONLY IN BACKGROUND upper half. Soft blue-green mist and restrained warm bronze lamps, high atmospheric depth. LOWER 55% is a single spacious EMPTY contiguous worn blue-grey stone combat terrace, subtle inlaid linked-ring tracks; flat uncluttered standing areas at left foreground and right midground for player and enemy. NO foreground pillars or rocks or floating debris obstructing character placement. Side-view RPG battlefield camera with mild downward view to floor, horizon near 43% height. Readable midtone terrace, do not make too dark. High-end hand-painted storybook fantasy environment with fine ink architectural edges, visible delicate gouache brush texture, nuanced stone, teal/cold silver reflections, NOT plastic 3D, not photorealism, no purple neon, no sci-fi HUD. Original topology-inspired environment, no angels, no demons or characters baked in, no text, no numbers, no logos, no watermark."
+    },
+    {
+      "source": "nullspace-court.png",
+      "output": "nullspace-court-v1.webp",
+      "prompt": "Use case: stylized-concept. Landscape 16:9 empty battle background, high-end hand-painted fantasy RPG illustration. Nullspace Court: dark mathematical demon counterpart of a golden angel matrix citadel. An ancient indigo obsidian cathedral suspended over a silent blue abyss, enormous squared matrix-like stone frames and a distant array of floating cubic pillars disappearing into a perfectly dark square void in the upper center, pale old-gold inlays and cool icy blue light between stones. Architecture arranged on far edges and upper half. Lower55% MUST be one broad safe contiguous uncluttered combat floor, muted blue grey stone tiles engraved with quiet rectangular grids, softly reflective cyan seams, two clear empty character standing areas left foreground and right middle ground. No cubes floating in front of character areas, no central object blocking battle, no chasm in combat floor. Balanced readable midtones and atmospheric depth, gentle blue bounce light and champagne trim, luminous not blown-out neon. Fine painterly brush texture, elegant fantasy storybook architecture, crisp illustrated edges, not photorealistic, not CGI/plastic, not UI, no purple color scheme. No characters, no text, no lettering, no numbers, no watermark. Camera moderately low battlefield view, spacious and imposing."
+    }
+  ]
+}

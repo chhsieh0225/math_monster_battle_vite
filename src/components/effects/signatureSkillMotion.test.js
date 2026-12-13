@@ -19,6 +19,29 @@ const render = (c, layout) => {
   return calls;
 };
 
+test('heavenfall lands one sword at a time, including a bright final strike', () => {
+  for (const reversed of [false, true]) {
+    const layout = getTidalLayout(390, 430, reversed);
+    const impacts = age => render(clock('boss_sword_god:3', age), layout).filter(c => c[0] === 4 && c[6] > .002);
+    assert.equal(impacts(0).length, 1);
+    assert.equal(impacts(85).length, 1);
+    assert.equal(impacts(86).length, 2);
+    assert.ok(impacts(344).some(c => c[6] === .8));
+    assert.ok(impacts(344).every(c => c[1] !== impacts(0)[0][1]));
+  }
+});
+
+test('signature eruptions and wolf combos separate their secondary attacks', () => {
+  const layout = getTidalLayout(390, 430);
+  for (const [id, gap] of [['fire:2', 92], ['wolf:1', 92], ['wolf:2', 112]]) {
+    const forms = age => render(clock(id, age), layout).filter(c => c[0] < 5);
+    assert.equal(forms(gap - 1).length, 2, id);
+    assert.equal(forms(gap).length, 4, id);
+  }
+  const plumeHeight = age => render(clock('fire:2', age), layout).filter(c => c[0] < 5)[0][4];
+  assert.ok(plumeHeight(58) > plumeHeight(0) * 5, 'fire bursts upwards instead of slowly inflating');
+});
+
 test('only commissioned skills opt into signature art and named actor clips', () => {
   assert.equal(getSignatureArt('fire:1'), null);
   assert.equal(getSignatureArt('wolf:3'), null);

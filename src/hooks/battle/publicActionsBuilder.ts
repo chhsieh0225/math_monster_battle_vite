@@ -33,11 +33,11 @@ export type BuildUseBattleActionsArgs = {
   toggleCoopActive: () => void;
   rmD: (id: number) => void;
   rmP: (id: number) => void;
-  resumeFromSave: () => void;
+  resumeFromSave: UseBattleActions['resumeFromSave'];
   openWorldMap: () => void;
   startExpedition: (id: ExpeditionId) => void;
   chooseRoute: (lane: number) => void;
-  pauseExpedition: () => void;
+  pauseExpedition: UseBattleActions['pauseExpedition'];
   setPlayerProfile: (profile: PlayerProfile) => void;
   finishSpring: (result: SpringResult) => void;
   discoverSecret: (id: SecretId) => void;

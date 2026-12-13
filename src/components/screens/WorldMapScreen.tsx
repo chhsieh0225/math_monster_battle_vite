@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 
 import MonsterPortrait from '../ui/MonsterPortrait';
+import InfoHint from '../ui/InfoHint';
 import { battleSpritePreloader } from '../../utils/battleSpritePreload.ts';
 import { scenePreloader, getRoutePreloadPlan, WORLD_MAP_SRC, shouldConserveNetwork } from '../../utils/scenePreload.ts';
 import { getSpriteProfileKey } from '../../data/sprites.ts';
@@ -57,7 +58,7 @@ type WorldMapScreenProps = {
   onStartExpedition: (id: ExpeditionId) => void;
   onChooseRoute: (lane: number) => void;
   onBack: () => void;
-  onPause: () => void;
+  onPause: () => boolean;
   grade?: Grade | null;
   onDiscoverSecret?: (id: SecretId) => void;
   lowPerfMode?: boolean;
@@ -95,6 +96,7 @@ export default function WorldMapScreen({
 }: WorldMapScreenProps) {
   const { t, locale } = useI18n();
   const routeMode = Boolean(run?.atMap);
+  const [saveFailed, setSaveFailed] = useState(false);
   const cards = useMemo(() => buildExpeditionCards(progress), [progress]);
   const [selectedId, setSelectedId] = useState<ExpeditionId>(() => run?.expeditionId ?? defaultExpeditionId(progress));
   const choices = useMemo(() => routeChoices(run, starter?.type), [run, starter?.type]);
@@ -341,7 +343,7 @@ export default function WorldMapScreen({
         <button
           type="button"
           className="wm-back-btn"
-          onClick={routeMode ? onPause : onBack}
+          onClick={routeMode ? () => setSaveFailed(!onPause()) : onBack}
           aria-label={routeMode ? t('world.route.pause', '💾 Save & quit') : t('world.back', 'Back')}
         >
           {routeMode ? '💾' : '←'}
@@ -354,12 +356,16 @@ export default function WorldMapScreen({
                 { floor: floorNumber, total: EXPEDITION_FLOORS })
               : t('world.title', 'World Map')}
           </h1>
-          <div className="wm-subtitle">
-            {routeMode && activeExpedition
-              ? t('world.route.goal', 'Goal: {boss}', { boss: bossInfo(activeExpedition.bossId, locale).name })
-              : t('world.subtitle.select', 'Pick an expedition and defeat its guardian')}
-          </div>
+          {saveFailed ? <div className="wm-subtitle" role="alert">
+            {t('world.route.saveFailed', 'Save failed. Free up space and try again.')}
+          </div> : routeMode && activeExpedition && <div className="wm-subtitle">
+            {t('world.route.goal', 'Goal: {boss}', { boss: bossInfo(activeExpedition.bossId, locale).name })}
+          </div>}
         </div>
+        <InfoHint label={t('ui.help.map', 'Map guide')}>
+          <p>{t('world.subtitle.select', 'Pick an expedition and defeat its guardian')}</p>
+          <p>{t('world.zoom.hint', 'Zoom in to find hidden spots!')}</p>
+        </InfoHint>
         <div className="wm-secret-count" title={t('world.secret.count', 'Hidden spots found')}>
           🗝️ {secretsFound}/{WORLD_SECRETS.length}
         </div>
@@ -440,9 +446,6 @@ export default function WorldMapScreen({
         </div>
       </div>
       <div className="wm-zoom" role="group" aria-label={t('world.zoom.label', 'Map zoom')}>
-        {zoom === 1 && secretsFound < WORLD_SECRETS.length && (
-          <span className="wm-zoom-hint">{t('world.zoom.hint', 'Zoom in to find hidden spots!')}</span>
-        )}
         <button type="button" onClick={zoomIn} disabled={zoom >= 3} aria-label={t('world.zoom.in', 'Zoom in')}>＋</button>
         <button type="button" onClick={zoomOut} disabled={zoom <= 1} aria-label={t('world.zoom.out', 'Zoom out')}>－</button>
         <button type="button" onClick={() => { setViewOnly((value) => !value); if (viewOnly) resetZoom(); }}
@@ -528,6 +531,7 @@ export default function WorldMapScreen({
           {WORLD_SIDE_ROUTES.map((branch) => (
             <p key={branch.id}>
               <strong>{isEnglishLocale(locale) ? branch.nameEn : branch.name}</strong>
+              {branch.expeditions && <span>{isEnglishLocale(locale) ? 'Crazy Dragon / Dark King expeditions; takes priority over the standard side route on this floor.' : '狂龍／暗黑龍王遠征限定；此層優先出現惡魔試煉。'}</span>}
               <span>{progress.secrets.includes(branch.secret)
                 ? (isEnglishLocale(locale) ? `Unlocked · floors ${branch.floors.map((floor) => floor + 1).join('/')} · clears ${progress.sideRoutes?.[branch.id]?.clears ?? 0}` : `已解鎖 · 第 ${branch.floors.map((floor) => floor + 1).join('/')} 層 · 完成 ${progress.sideRoutes?.[branch.id]?.clears ?? 0} 次`)
                 : (isEnglishLocale(locale) ? 'Find: ' : '尋找祕境：') + t(`world.secret.${branch.secret}.name`, branch.secret)}</span>

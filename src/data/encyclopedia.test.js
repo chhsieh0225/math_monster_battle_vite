@@ -26,7 +26,7 @@ test('encyclopedia ranks distinguish evolved forms, elites, regional guardians a
   for (const key of ['slime', 'slime_dark', 'fire', 'ghost_lantern', 'blue_butterfly']) assert.equal(rank(key), 'normal');
   for (const entry of ENC_ENTRIES.filter(e => e.isEvolved)) assert.equal(rank(entry.key), 'evolved');
   for (const key of ['dragon', 'golumn', 'golumn_mud', 'candy_knight']) assert.equal(rank(key), 'elite');
-  for (const key of ['limit_knight', 'topology_knight', 'algebra_knight']) {
+  for (const key of ['limit_knight', 'topology_knight', 'algebra_knight', 'divergence_demon', 'manifold_demon', 'nullity_demon']) {
     assert.equal(rank(key), 'miniboss');
     assert.equal(BOSS_IDS.has(key), false, 'display rank must not enable boss mechanics');
   }

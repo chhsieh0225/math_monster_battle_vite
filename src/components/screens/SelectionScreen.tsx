@@ -520,11 +520,6 @@ export default function SelectionScreen({
                           {gradeHint}
                         </div>
                       )}
-                      <div className="selection-card-moves-brief">
-                        {starter.moves.slice(0, 3).map((move, idx) => (
-                          <span key={idx}>{move.icon} {move.name}{idx < 2 ? '　' : ''}</span>
-                        ))}
-                      </div>
                     </>
                   )}
                 </div>

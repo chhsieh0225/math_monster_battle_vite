@@ -36,7 +36,7 @@ export function getTidalLayout(width: number, height: number, reversed = false) 
   const sourceX = w * (reversed ? .77 : .23);
   const targetX = w * (reversed ? .23 : .77);
   const y = h * .57;
-  const anchor = (cx: number) => ({ cx, cy: y, size, top: `${y}px`, right: `${w - cx}px`,
+  const anchor = (cx: number): SpriteTarget & { size: number } => ({ cx, cy: y, size, top: `${y}px`, right: `${w - cx}px`,
     flyTop: y / h * 100, flyRight: (w - cx) / w * 100 });
   return { width: w, height: h, source: anchor(sourceX), target: anchor(targetX),
     direction: reversed ? -1 : 1, waveSize: Math.min(w * .4, h * .46, 240) };
@@ -120,4 +120,15 @@ export function getPaintedFrame(clock: BattleEffectClock) {
     visible: effect.impact ? contact && decay < 1 : true,
     done: Boolean(effect.impact) && (!contact || decay >= 1),
   };
+}
+
+/** Authored follow-up beats are visual only. No hit event means no landing/burst. */
+export function getSkillBeat(frame: ReturnType<typeof getPaintedFrame>, delay: number, travelMs = 170, tailMs = 150) {
+  const age = (frame.contact ? frame.contactAge : (frame.flight - 1) * 300) - delay;
+  const landed = frame.contact && age >= 0;
+  const progress = clamp01(1 + age / Math.max(1, travelMs));
+  // Late beats own their fade instead of inheriting the first impact's nearly-finished fade.
+  const endFade = frame.contact ? clamp01((500 - frame.contactAge) / 40) : 1;
+  const alpha = (landed ? (1 - clamp01(age / tailMs)) ** 1.2 : clamp01(progress * 6)) * endFade;
+  return { age, landed, progress, alpha, visible: frame.visible && age >= -travelMs && age < tailMs };
 }

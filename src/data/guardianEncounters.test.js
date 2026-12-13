@@ -10,13 +10,13 @@ import { getSpriteAnimationAsset } from './spriteAnimationAssets.ts';
 import en from '../i18n/locales/en-US.ts';
 import zh from '../i18n/locales/zh-TW.ts';
 
-test('four map guardians have distinct shipped backgrounds and reachable regional encounters', () => {
-  assert.equal(Object.keys(GUARDIAN_ENCOUNTERS).length, 4);
-  assert.equal(new Set(Object.values(GUARDIAN_ENCOUNTERS).map(e => e.background)).size, 4);
+test('seven map guardians have distinct shipped backgrounds and reachable encounters', () => {
+  assert.equal(Object.keys(GUARDIAN_ENCOUNTERS).length, 7);
+  assert.equal(new Set(Object.values(GUARDIAN_ENCOUNTERS).map(e => e.background)).size, 7);
   assert.equal(MONSTER_CONFIGS[0].id, 'slime', 'preserve legacy index fallback');
   assert.equal(BOSS_IDS.size, 4, 'regional guardians do not replace campaign bosses');
   for (const [id, encounter] of Object.entries(GUARDIAN_ENCOUNTERS)) {
-    assert.ok(MONSTERS_BY_MTYPE.get(encounter.region).includes(id));
+    assert.equal(MONSTERS_BY_MTYPE.get(encounter.region).includes(id), !encounter.counterpart);
     assert.ok(!BOSS_IDS.has(id));
     const config = MONSTER_CONFIGS.find(c => c.id === id);
     assert.equal(config.mType, encounter.region);
@@ -60,7 +60,7 @@ test('guardian animation sources retain all 32 unique registered drawings and re
   const manifest = JSON.parse(readFileSync(new URL('../../scripts/guardian-art-sources.json', import.meta.url)));
   const registration = JSON.parse(readFileSync(new URL('../../public/sprites/visual-pilot/registration-guardians-v1.json', import.meta.url)));
   assert.equal(manifest.generator, 'Built-in image_gen');
-  assert.deepEqual(manifest.sources.map(s => s.key).sort(), Object.keys(GUARDIAN_ENCOUNTERS).sort());
+  assert.deepEqual(manifest.sources.map(s => s.key).sort(), Object.entries(GUARDIAN_ENCOUNTERS).filter(([, e]) => !e.counterpart).map(([id]) => id).sort());
   for (const source of manifest.sources) {
     const record = registration.assets[source.output];
     assert.equal(new Set(record.frames.map(f => f.rgbaSha256)).size, 8);

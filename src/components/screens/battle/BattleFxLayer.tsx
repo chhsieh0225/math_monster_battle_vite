@@ -11,6 +11,7 @@ import AttackEffect from '../../effects/AttackEffect';
 import { SkillStrikeEffect } from '../../effects/SkillStrikeEffect.tsx';
 import { getEffectLighting, hasPaintedEffect } from '../../effects/skillEffectModel.ts';
 import type { SkillEffectArena } from '../../effects/SkillStrikeEffect.tsx';
+import { movePower } from '../../../utils/damageCalc.ts';
 import { getSkillMastery } from '../../../utils/skillPresentation.ts';
 import AchievementPopup from '../../ui/AchievementPopup';
 import CollectionMilestonePopup from '../../ui/CollectionMilestonePopup';
@@ -35,7 +36,6 @@ type BattleFxLayerProps = {
   moveLevelUpIdx: number | null;
   starter: StarterVm;
   moveLvls: number[];
-  getPow: (idx: number) => number;
   achPopup: UseBattleState['achPopup'];
   collectionPopup: UseBattleState['collectionPopup'];
   phase: UseBattleState['phase'];
@@ -78,7 +78,6 @@ export const BattleFxLayer = memo(function BattleFxLayer({
   moveLevelUpIdx,
   starter,
   moveLvls,
-  getPow,
   achPopup,
   collectionPopup,
   phase,
@@ -154,7 +153,7 @@ export const BattleFxLayer = memo(function BattleFxLayer({
           {starter.moves[moveLevelUpIdx].icon} {starter.moves[moveLevelUpIdx].name}{' '}
           {t('battle.moveLevelUp', 'leveled up to Lv.{level}! Power -> {power}', {
             level: moveLvls[moveLevelUpIdx],
-            power: getPow(moveLevelUpIdx),
+            power: movePower(starter.moves[moveLevelUpIdx], moveLvls[moveLevelUpIdx], moveLevelUpIdx),
           })}
           {levelUp && (levelUp.lvl === 3 || levelUp.lvl === 5) && <div className="battle-skill-unlock">
             {t(`battle.skill.unlock.${levelUp.tier}`, 'New skill animation unlocked!')}

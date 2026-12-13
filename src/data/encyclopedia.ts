@@ -16,7 +16,8 @@ import type { EncyclopediaEnemyEntry, EncyclopediaStarterEntry } from '../types/
 export const ENC_RANK_ORDER = ['normal', 'evolved', 'elite', 'miniboss', 'boss'] as const;
 export type EncyclopediaRank = typeof ENC_RANK_ORDER[number];
 
-const MINIBOSS_ENTRY_KEYS: ReadonlySet<string> = new Set(['limit_knight', 'topology_knight', 'algebra_knight']);
+const MINIBOSS_ENTRY_KEYS: ReadonlySet<string> = new Set(['limit_knight', 'topology_knight', 'algebra_knight',
+  'divergence_demon', 'manifold_demon', 'nullity_demon']);
 const ELITE_ENTRY_KEYS: ReadonlySet<string> = new Set(['dragon', 'golumn', 'golumn_mud', 'candy_knight']);
 
 // Presentation ranks do not promote regional guardians to mechanical bosses.
@@ -65,6 +66,9 @@ function resistances(mType: string, mType2?: string): string[] {
 
 // ── Monster descriptions ──
 const DESCS: Record<string, string> = {
+  divergence_demon: '與極限翼騎士相對的微積分惡魔。積分鐮刃引燃發散星雨；半血後爐心暴走，趁預告時用基本攻擊或剋制招式打斷。',
+  manifold_demon: '環結翼騎士的折界宿敵。莫比烏斯翼膜摺疊空間，環刃附帶弱化詛咒；看清預告，在環結收束前打斷出手。',
+  nullity_demon: '代數翼騎士的零空間宿敵。矩陣重甲降低25%受到傷害，方括重刃劈開降秩封陣；以剋制招式突破並削弱蓄力。',
   venom_mantis: '雙鐮附帶弱化詛咒；用基本攻擊打斷蓄力，可削弱毒斬。',
   mire_toad: '低血量時減傷，沼燈蓮息命中還會回血；趁蓄力打斷牠。',
   night_bat: '身形靈巧，偶爾閃避；蝕月汲取會吸收生命，先打斷再輸出。',
@@ -115,6 +119,9 @@ const HABITATS: Record<string, string> = {
   thunder_raptor: '雷霆高原',
   crystal_crab: '晶脈峽谷',
   dream_weaver: '甜夢林緣',
+  divergence_demon: '火域・發散熔爐／狂龍與暗黑龍王遠征第6層支線',
+  manifold_demon: '暗域・莫比烏斯迴廊／狂龍與暗黑龍王遠征第7層支線',
+  nullity_demon: '暗域・零空間王庭／狂龍與暗黑龍王遠征第9層支線',
   limit_knight: '光域・雲上積分聖壇',
   topology_knight: '鋼域・環軌機關庭院',
   algebra_knight: '光域・矩陣光城',
@@ -158,6 +165,9 @@ const RARITY: Record<string, string> = {
   thunder_raptor: '★★',
   crystal_crab: '★★',
   dream_weaver: '★★',
+  divergence_demon: '★★★★',
+  manifold_demon: '★★★★',
+  nullity_demon: '★★★★',
   limit_knight: '★★★★',
   topology_knight: '★★★',
   algebra_knight: '★★★★',

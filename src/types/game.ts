@@ -218,6 +218,8 @@ export type MonsterTraitFields = {
 };
 
 export type MonsterConfig = MonsterTraitFields & {
+  /** Fixed challenge encounters only; excluded from ordinary regional draws. */
+  encounterOnly?: boolean;
   id: string;
   name: string;
   hp: number;

@@ -126,9 +126,14 @@ export function useOnAnsWiring(deps: UseOnAnsWiringDeps): (choice: number) => vo
   });
   const onAnsImpl = useCallback((choice: number) => {
     const ctx = onAnsContextRef.current;
+    if (ctx.answered || ctx.sr.current.phase !== 'question') return;
     const answerInput = {
       answered: ctx.answered,
-      setAnswered: ctx.setAnswered,
+      setAnswered: (next: boolean) => {
+        // A second tap can land before React publishes the new phase.
+        ctx.answered = next;
+        ctx.setAnswered(next);
+      },
       clearTimer: ctx.clearTimer,
       pvpAnswerDepsInput: {
         runtime: {
@@ -148,6 +153,7 @@ export function useOnAnsWiring(deps: UseOnAnsWiringDeps): (choice: number) => vo
       playerDepsArgs: {
         runtime: {
           sr: ctx.sr,
+          rand: ctx.rand,
           safeTo: ctx.safeTo,
           chance: ctx.chance,
           sfx,

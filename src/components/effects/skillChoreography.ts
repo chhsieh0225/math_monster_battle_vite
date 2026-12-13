@@ -1,12 +1,13 @@
 export type SkillPigment = 'ember' | 'tide' | 'leaf' | 'root' | 'lightning' | 'ice' | 'stone' | 'mud'
   | 'venom' | 'spore' | 'wisp' | 'chain' | 'serpent' | 'feather' | 'sword' | 'claw' | 'moon'
-  | 'butterfly' | 'candy' | 'calculus' | 'knot' | 'matrix' | 'rift' | 'slime' | 'engine' | 'solar';
+  | 'butterfly' | 'candy' | 'calculus' | 'knot' | 'matrix' | 'rift' | 'slime' | 'engine' | 'solar' | 'umbral';
 export type SkillAction = 'orb' | 'surge' | 'meteor' | 'ripple' | 'vortex' | 'cut' | 'cross' | 'claws'
   | 'sprout' | 'vine' | 'swarm' | 'bolt' | 'thunder' | 'chain' | 'serpents' | 'cage' | 'breath'
   | 'rift' | 'mirror' | 'rain' | 'blades' | 'halo' | 'knot' | 'matrix' | 'vector' | 'drain'
   | 'weave' | 'clamp' | 'bloom';
 export type MetalFinish = 'steel' | 'gilded';
-export type SkillChoreography = { pigment: SkillPigment; action: SkillAction; density: number; finish?: MetalFinish };
+export type SkillRadiance = 'cinder' | 'fold' | 'null' | 'integral' | 'orbit' | 'axiom';
+export type SkillChoreography = { pigment: SkillPigment; action: SkillAction; density: number; finish?: MetalFinish; radiance?: SkillRadiance };
 
 // Material identity is move-specific: crystal swords and dream ribbons are not metal.
 const METAL_FINISHES: Readonly<Record<string, MetalFinish>> = {
@@ -14,6 +15,7 @@ const METAL_FINISHES: Readonly<Record<string, MetalFinish>> = {
   'monster:slime_shard': 'steel', 'monster:slime_forge': 'steel',
   'monster:dragon': 'steel', 'monster:dragon_cannon': 'steel',
   'topology_knight:0': 'steel', 'topology_knight:1': 'steel', 'topology_knight:2': 'steel',
+  'manifold_demon:0': 'gilded', 'nullity_demon:0': 'steel',
   'boss_sword_god:0': 'gilded', 'boss_sword_god:1': 'gilded', 'boss_sword_god:3': 'gilded',
 };
 export const METAL_SKILL_IDS = Object.keys(METAL_FINISHES);
@@ -24,7 +26,20 @@ export function getMetalFinish(id?: string): MetalFinish | undefined {
 // Named recipes share material work, not a universal projectile with a different color.
 // The five signature recipes and water:2 deliberately keep their dedicated renderers.
 const GROUPS: readonly [SkillPigment, SkillAction, number, string][] = [
-  ['claw', 'claws', 1, 'enemy:basic boss:0 monster:dragon'],
+  ['calculus', 'cut', 2, 'divergence_demon:0'],
+  ['ember', 'meteor', 3, 'divergence_demon:1'],
+  ['ember', 'sprout', 3, 'divergence_demon:2'],
+  ['knot', 'cut', 2, 'manifold_demon:0'],
+  ['knot', 'cage', 2, 'manifold_demon:1'],
+  ['rift', 'weave', 3, 'manifold_demon:2'],
+  ['matrix', 'vector', 2, 'nullity_demon:0'],
+  ['matrix', 'matrix', 3, 'nullity_demon:1'],
+  ['rift', 'rift', 3, 'nullity_demon:2'],
+  ['claw', 'claws', 1, 'enemy:basic monster:dragon'],
+  ['umbral', 'claws', 2, 'boss:0'],
+  ['umbral', 'vortex', 3, 'boss:1'],
+  ['umbral', 'breath', 3, 'boss:2'],
+  ['umbral', 'thunder', 3, 'boss:3'],
   ['ember', 'orb', 1, 'fire:0 monster:slime_flare'],
   ['ember', 'surge', 1, 'fire:1'],
   ['ember', 'meteor', 3, 'fire:3 monster:fire_rain'],
@@ -39,7 +54,7 @@ const GROUPS: readonly [SkillPigment, SkillAction, number, string][] = [
   ['root', 'sprout', 3, 'grass:3 monster:slime_canopy'],
   ['lightning', 'orb', 1, 'electric:0 monster:slime_spark'],
   ['lightning', 'bolt', 1, 'electric:1 monster:slime_thunder'],
-  ['lightning', 'thunder', 3, 'electric:2 boss:3'],
+  ['lightning', 'thunder', 3, 'electric:2'],
   ['lightning', 'chain', 3, 'electric:3'],
   ['solar', 'claws', 1, 'lion:0'],
   ['solar', 'ripple', 2, 'lion:1'],
@@ -50,8 +65,6 @@ const GROUPS: readonly [SkillPigment, SkillAction, number, string][] = [
   ['ice', 'mirror', 2, 'tiger:1'],
   ['ice', 'claws', 3, 'tiger:2'],
   ['ice', 'rain', 3, 'tiger:3'],
-  ['lightning', 'vortex', 3, 'boss:1'],
-  ['ember', 'breath', 3, 'boss:2'],
   ['serpent', 'claws', 3, 'boss_hydra:0'],
   ['venom', 'ripple', 2, 'boss_hydra:1'],
   ['serpent', 'serpents', 3, 'boss_hydra:2'],
@@ -105,11 +118,31 @@ const CATALOG = new Map<string, SkillChoreography>();
 for (const [pigment, action, density, ids] of GROUPS) for (const id of ids.split(' ')) {
   if (CATALOG.has(id)) throw new Error(`Duplicate choreography: ${id}`);
   const finish = getMetalFinish(id);
-  CATALOG.set(id, { pigment, action, density, ...(finish ? { finish } : {}) });
+  const radiance: SkillRadiance | undefined = id.startsWith('divergence_demon:') ? 'cinder'
+    : id.startsWith('manifold_demon:') ? 'fold' : id.startsWith('nullity_demon:') ? 'null'
+    : id.startsWith('limit_knight:') ? 'integral' : id.startsWith('topology_knight:') ? 'orbit'
+    : id.startsWith('algebra_knight:') ? 'axiom' : undefined;
+  CATALOG.set(id, { pigment, action, density, ...(finish ? { finish } : {}), ...(radiance ? { radiance } : {}) });
 }
 export const CHOREOGRAPHED_SKILL_IDS = [...CATALOG.keys()];
 export function getSkillChoreography(id?: string): SkillChoreography | undefined {
   return id ? CATALOG.get(id) : undefined;
+}
+
+/** Deliberate cadence by move family, not a universal multi-hit template. */
+export function getChoreographyCadence(plan: SkillChoreography, tier: number) {
+  const { action, density, radiance } = plan;
+  if (action === 'rain' || (action === 'meteor' && plan.pigment !== 'ember')) {
+    return { count: Math.min(5, density + tier - 1), gap: 86, tail: 150 };
+  }
+  if (action === 'blades') return { count: 3 + (tier - 1) * 2, gap: 52, tail: 185 };
+  if (action === 'sprout') return { count: Math.min(5, density + tier - 1), gap: 68, tail: 225 };
+  if (action === 'matrix' || action === 'cage') return { count: action === 'matrix' ? 3 : 5, gap: 62, tail: 240 };
+  if (action === 'cross') return { count: 2, gap: 112, tail: 230 };
+  if (action === 'cut' && (density > 1 || radiance === 'integral' || radiance === 'orbit')) {
+    return { count: radiance === 'integral' ? 2 + Number(tier === 3) : 2, gap: 108, tail: 215 };
+  }
+  return null;
 }
 
 /** Physical-slot clocks remain battle-owned; these names only select pose curves. */

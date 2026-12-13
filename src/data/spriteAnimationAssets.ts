@@ -14,6 +14,9 @@ export type SpriteAnimationAsset = {
 
 export const SPRITE_ATLAS = { width: 512, height: 384, columns: 4, rows: 2 } as const;
 export const SPRITE_ANIMATION_ASSETS = {
+  divergence_demon: { file: 'divergence-demon-v1.webp', footX: 237, hit: { x: 237, y: 220 }, bounds: [88, 97, 424, 368] },
+  manifold_demon: { file: 'manifold-demon-v1.webp', footX: 254, hit: { x: 254, y: 220 }, bounds: [71, 17, 442, 368] },
+  nullity_demon: { file: 'nullity-demon-v1.webp', footX: 228, hit: { x: 228, y: 220 }, bounds: [57, 17, 456, 368] },
   venom_mantis: { file: 'venom-mantis-v1.webp', footX: 286, hit: { x: 256, y: 216 }, bounds: [70, 63, 441, 368] },
   mire_toad: { file: 'mire-toad-v1.webp', footX: 264, hit: { x: 256, y: 229 }, bounds: [15, 90, 498, 368] },
   night_bat: { file: 'night-bat-v1.webp', footX: 309, hit: { x: 256, y: 230 }, bounds: [14, 91, 497, 368] },
@@ -66,11 +69,11 @@ export const SPRITE_ANIMATION_ASSETS = {
     bounds: [27, 54, 485, 368],
   },
   boss: {
-    file: 'boss-refined-v2.webp', footX: 325, hit: { x: 256, y: 246 },
+    file: 'boss-refined-v2.webp', footX: 325, hit: { x: 256, y: 246 }, mouth: { x: 65, y: 252 },
     bounds: [14, 96, 498, 368],
   },
   boss_2nd_phase: {
-    file: 'boss-2nd-phase-refined-v2.webp', footX: 341, hit: { x: 257, y: 230 },
+    file: 'boss-2nd-phase-refined-v2.webp', footX: 341, hit: { x: 257, y: 230 }, mouth: { x: 73, y: 266 },
     bounds: [35, 60, 478, 368],
   },
   boss_hydra: {
@@ -301,4 +304,16 @@ export function fitSpriteAtlas(profile: SpriteProfile, art: SpriteAnimationAsset
 export function getSpritePosePosition(index: number): string {
   const frame = Number.isInteger(index) && index >= 0 && index < 8 ? index : 0;
   return `${frame % 4 / 3 * 100}% ${Math.floor(frame / 4) * 100}%`;
+}
+
+/** The reviewed strike-pose mouth uses the same fixed atlas fit as the actor. */
+export function getSpriteMouthAnchor(profileKey: string | undefined,
+  placement: { cx: number; cy: number; width: number; height: number }, mirrored = false) {
+  const asset = getSpriteAnimationAsset(profileKey);
+  if (!asset?.art.mouth) return undefined;
+  const { frame, art, profile } = asset;
+  const x = (frame.x + art.mouth!.x * frame.scale) / VB_W - .5;
+  const y = (frame.y + art.mouth!.y * frame.scale) / VB_H - .5;
+  return { cx: placement.cx + x * placement.width * (mirrored !== Boolean(profile.flip) ? -1 : 1),
+    cy: placement.cy + y * placement.height };
 }

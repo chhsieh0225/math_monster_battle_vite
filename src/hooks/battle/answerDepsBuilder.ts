@@ -17,7 +17,7 @@ type PvpRuntimeDeps = Pick<
 
 type PlayerRuntimeDeps = Pick<
   PlayerAnswerHandlers,
-  'sr' | 'safeTo' | 'chance' | 'sfx' | 'getCollectionDamageScale' | 'challengeDamageMult' | 'challengeComboMult' | 't'
+  'sr' | 'safeTo' | 'rand' | 'chance' | 'sfx' | 'getCollectionDamageScale' | 'challengeDamageMult' | 'challengeComboMult' | 't'
 >;
 
 type PlayerCallbackDeps = Pick<
@@ -105,6 +105,7 @@ export function buildPlayerAnswerHandlerDeps({
 }: BuildPlayerAnswerHandlerDepsArgs): PlayerAnswerHandlers {
   return {
     sr: runtime.sr,
+    rand: runtime.rand,
     safeTo: runtime.safeTo,
     chance: runtime.chance,
     sfx: runtime.sfx,

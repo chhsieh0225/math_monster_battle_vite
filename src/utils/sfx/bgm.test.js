@@ -79,8 +79,8 @@ function synthContext() {
 
 test('all file tracks exist and native looping does not allocate new players at track endings', async (t) => {
   const { bgm, audio, tick } = harness(t);
-  for (const track of ['menu', 'battle', 'volcano', 'coast', 'thunder', 'ironclad', 'graveyard', 'canyon',
-    'boss_hydra', 'boss_crazy_dragon', 'boss_sword_god', 'boss_dark_king']) {
+  for (const track of ['menu', 'battle', 'volcano', 'coast', 'thunder', 'ironclad', 'matrix_citadel', 'divergence_furnace', 'graveyard', 'canyon',
+    'limit_sanctum', 'orbital_court', 'mobius_cloister', 'moonfall_vale', 'nullspace_court', 'boss_hydra', 'boss_crazy_dragon', 'boss_sword_god', 'boss_dark_king']) {
     bgm.startBgm(track);
     await flush();
     const el = audio.at(-1), count = audio.length;
@@ -99,6 +99,31 @@ test('all file tracks exist and native looping does not allocate new players at 
     }
     assert.equal(audio.filter(a => !a.paused).length, 1);
   }
+});
+
+for (const [track, filename] of [
+  ['matrix_citadel', 'matrix-citadel-v1.m4a'],
+  ['divergence_furnace', 'divergence-furnace-v1.m4a'],
+  ['limit_sanctum', 'limit-sanctum-v1.m4a'],
+  ['orbital_court', 'orbital-court-v1.m4a'],
+  ['mobius_cloister', 'mobius-cloister-v1.m4a'],
+  ['moonfall_vale', 'moonfall-vale-v1.m4a'],
+  ['nullspace_court', 'The_Sovereign_Pit.mp3'],
+]) test(`${track} upgrades and reuses its preloaded audio without a second player`, async (t) => {
+  const { bgm, audio, tick } = harness(t);
+  bgm.prefetchBgm([track], 'metadata');
+  bgm.prefetchBgm([track], 'auto');
+  const el = audio[0];
+  assert.equal(audio.length, 1);
+  assert.ok(el.src.endsWith(`/musics/${filename}`));
+  assert.equal(el.preload, 'auto');
+  bgm.startBgm(track); await flush(); tick(1000);
+  assert.equal(audio.length, 1);
+  assert.equal(el.paused, false);
+  assert.equal(el.loop, true);
+  assert.equal(el.muted, false);
+  assert.equal(el.volume, .5);
+  assert.equal(bgm.getTrack(), track);
 });
 
 test('foreground resumes a paused track in place, without requiring the level to change', async (t) => {

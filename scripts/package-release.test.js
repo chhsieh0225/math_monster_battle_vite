@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { assertFrameworkLinks, deliveryPaths, leftoverBackupAction, publishRelease, releaseId, replaceApp, reserveReleaseDirectory, sourceFingerprint } from './package-release.ts';
 import { bundleReport } from './bundle-report.ts';
+import { assertPortableFiles, portableInfo } from './portable-app.ts';
 
 test('release IDs distinguish architecture, dirty content and repeated builds without unsafe paths', () => {
   const at = new Date('2026-10-09T10:00:00.000Z');
@@ -64,20 +65,40 @@ test('source fingerprint tolerates an untracked nested repository or worktree', 
   assert.match(sourceFingerprint(root), /^[a-f0-9]{64}$/);
 });
 
-test('the playable app is installed outside the cloud-synced project; only a zip is shared there', () => {
+test('the portable app stays in the game folder while runtime and download caches stay local', () => {
   const home = '/Users/kid';
   const root = '/Users/kid/Library/CloudStorage/Dropbox/Codes/game';
   const paths = deliveryPaths(home, root);
-  assert.equal(paths.app, '/Users/kid/Applications/Math Monster Brawl.app');
-  assert.ok(!paths.app.startsWith(root));
+  assert.equal(paths.app, `${root}/Math Monster Brawl.app`);
   assert.equal(dirname(paths.backup), dirname(paths.app), 'backup must be a same-volume rename');
   assert.ok(!paths.backup.endsWith('.app'), 'the old copy must not register as a second app');
-  assert.equal(dirname(paths.staging), dirname(paths.app));
+  assert.equal(dirname(paths.staging), `${root}/release`);
   assert.equal(paths.zip, `${root}/Math Monster Brawl.zip`);
   assert.equal(dirname(paths.zipPartial), `${root}/release`, 'temporary zips live in the git-ignored release folder');
   assert.equal(dirname(paths.zipPrevious), `${root}/release`);
   assert.ok(paths.cache.startsWith('/Users/kid/Library/Caches/'), 'download caches stay out of the synced project');
   assert.ok(paths.installLock.startsWith(paths.cache), 'one install lock per user, shared by every checkout');
+});
+
+test('portable wrapper validates its runtime hash and does not share the game bundle identity', () => {
+  const info = portableInfo('1.0.0', 'a'.repeat(64));
+  assert.equal(info.CFBundleIdentifier, 'com.mathmonster.battle.launcher');
+  assert.equal(info.MMBRuntimeSHA256, 'a'.repeat(64));
+  assert.equal(info.LSUIElement, true);
+  assert.equal(portableInfo('1.0.0', 'a'.repeat(64), '13.2').LSMinimumSystemVersion, '13.2');
+  assert.throws(() => portableInfo('1.0.0', 'a'.repeat(64), '../escape'));
+  assert.throws(() => portableInfo('1.0.0', '../bad'));
+  assert.throws(() => portableInfo('../escape', 'a'.repeat(64)));
+});
+
+test('portable outer bundle rejects links that cloud sync could flatten', t => {
+  const root = mkdtempSync(join(tmpdir(), 'math-portable-links-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'Contents', 'Resources'), { recursive: true });
+  writeFileSync(join(root, 'Contents', 'Resources', 'runtime.zip'), 'sealed runtime');
+  assertPortableFiles(root);
+  symlinkSync('Resources', join(root, 'Contents', 'Current'));
+  assert.throws(() => assertPortableFiles(root), /symlink/);
 });
 
 function publishFixture(t, { previousApp = true, previousZip = true } = {}) {
@@ -220,17 +241,18 @@ test('large bundles remain report-only, while missing build output is still an e
   assert.throws(() => bundleReport(join(root, 'missing')), /ENOENT/);
 });
 
-test('default release delivers an installed app plus one app zip, not installers or source archives', () => {
+test('default release delivers one portable app and zip without installers, accounts or notarization', () => {
   const packager = readFileSync(new URL('./package-release.ts', import.meta.url), 'utf8');
   assert.match(packager, /'--mac', '--dir'/);
   // The only archive is the verified app zip made by ditto; electron-builder only emits the app folder.
   assert.doesNotMatch(packager, /web\.zip|ios-project\.zip|'dmg'|IOS_TEAM_ID/);
-  assert.doesNotMatch(packager, /'codesign', \['--verify'/);
-  assert.doesNotMatch(packager, /join\(ROOT, basename\(app\)\)/, 'the app itself must not be placed in the synced project');
+  assert.match(packager, /'codesign', \['--verify'/, 'verify integrity without paid certificates or account access');
+  assert.match(packager, /createPortableApp\(app, portable, version, arch\)/);
   assert.match(packager, /publishRelease\(candidate, zipBuild, PATHS/);
   assert.match(packager, /if \(interrupted\) throw/);
   assert.match(packager, /'-c', '-k', '--sequesterRsrc', '--keepParent'/);
-  assert.match(packager, /assertFrameworkLinks\(unzipped\)/);
+  assert.match(packager, /assertFrameworkLinks\(checkedRuntime\)/);
+  assert.match(packager, /assertPortableFiles\(unzipped\)/);
   assert.match(packager, /'typecheck', 'lint', 'test', 'build:report'/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['build:budget'], 'npm run build:report');

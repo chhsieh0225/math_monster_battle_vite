@@ -134,6 +134,10 @@ export default function SettingsScreen({
       <section className="settings-card" aria-label={t('settings.perf.title', 'Performance')}>
         <div className="settings-card-title">🚀 {t('settings.perf.title', 'Performance')}</div>
         <div className="settings-card-subtitle">{t('settings.perf.subtitle', 'Reduce animation/effects for better stability')}</div>
+        <details className="settings-card-subtitle">
+          <summary>{locale === 'zh-TW' ? '實驗畫面' : 'Visual experiments'}</summary>
+          <a href="?visual=knight-rig">{locale === 'zh-TW' ? '極限翼騎士 · 關節與光影試作（返回主選單後進入）' : 'Limit Knight rig and lighting trial (open from the title screen)'}</a>
+        </details>
 
         <div className="settings-option-grid settings-option-grid-one">
           <ModeButton

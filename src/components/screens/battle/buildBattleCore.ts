@@ -1,4 +1,4 @@
-import { HITS_PER_LVL, MAX_MOVE_LVL, POWER_CAPS } from '../../../data/constants.ts';
+import { previewMove } from '../../../utils/damageCalc.ts';
 import { bossDarkPhase2SVG, getSpriteProfileKey } from '../../../data/sprites.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp } from '../../../utils/playerHp.ts';
 import { resolveBattleLayout, type BattleLayoutConfig } from '../../../utils/battleLayout.ts';
@@ -33,6 +33,7 @@ type BattleCoreStaticState = Pick<
 type BattleCoreRuntimeState = Pick<
   UseBattleState,
   | 'battleMode'
+  | 'enemy'
   | 'pvpState'
   | 'charge'
   | 'chargeReady'
@@ -46,8 +47,6 @@ type BattleCoreState = BattleCoreStaticState & BattleCoreRuntimeState;
 type BuildBattleCoreArgs = {
   state: BattleCoreState;
   compactUI: boolean;
-  getPow: (idx: number) => number;
-  dualEff: (move: MoveVm) => number;
   scenes: Record<string, SceneLike>;
 };
 
@@ -60,8 +59,6 @@ export type BuildBattleStaticCoreArgs = {
 export type BuildBattleRuntimeCoreArgs = {
   state: BattleCoreRuntimeState;
   activeStarter: StarterVm | null;
-  getPow: (idx: number) => number;
-  dualEff: (move: MoveVm) => number;
 };
 
 export type MoveRuntime = {
@@ -70,6 +67,7 @@ export type MoveRuntime = {
   sealed: boolean;
   locked: boolean;
   lv: number;
+  hitLevel: number;
   pw: number;
   atCap: boolean;
   eff: number;
@@ -433,8 +431,6 @@ export function buildBattleStaticCore({
 export function buildBattleRuntimeCore({
   state,
   activeStarter,
-  getPow,
-  dualEff,
 }: BuildBattleRuntimeCoreArgs): BattleCoreRuntime {
   const {
     battleMode,
@@ -471,12 +467,10 @@ export function buildBattleRuntimeCore({
     const pvpLocked = battleMode === 'pvp' ? (Boolean(m.risky) && !chargeReadyDisplay) : false;
     const locked = battleMode === 'pvp' ? pvpLocked : ((Boolean(m.risky) && !chargeReady) || sealed);
     const lv = mLvls[i];
-    const pw = battleMode === 'pvp' ? m.basePower : getPow(i);
-    const atCap = lv >= MAX_MOVE_LVL || m.basePower + lv * m.growth > POWER_CAPS[i];
-    const eff = battleMode === 'pvp' ? 1 : dualEff(m);
-    const progressBase = HITS_PER_LVL * mLvls[i];
-    const moveProgressPct = progressBase > 0 ? (mHits[i] % progressBase) / progressBase * 100 : 0;
-    return { m, i, sealed, locked, lv, pw, atCap, eff, moveProgressPct };
+    const preview = previewMove(m, battleMode === 'pvp' ? null : state.enemy, i,
+      battleMode === 'pvp' ? 1 : lv, battleMode === 'pvp' ? 0 : mHits[i]);
+    const { pow: pw, atCap, eff, progressPct: moveProgressPct } = preview;
+    return { m, i, sealed, locked, lv, hitLevel: preview.hitLevel, pw, atCap, eff, moveProgressPct };
   });
 
   return {
@@ -504,8 +498,6 @@ export function buildBattleRuntimeCore({
 export function buildBattleCore({
   state,
   compactUI,
-  getPow,
-  dualEff,
   scenes,
 }: BuildBattleCoreArgs): BattleCore | null {
   const staticCore = buildBattleStaticCore({
@@ -518,8 +510,6 @@ export function buildBattleCore({
   const runtimeCore = buildBattleRuntimeCore({
     state,
     activeStarter: staticCore.activeStarter,
-    getPow,
-    dualEff,
   });
 
   return {

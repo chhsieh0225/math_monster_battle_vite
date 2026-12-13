@@ -4,32 +4,30 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { assertPortableFiles, createPortableApp } from './portable-app.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_NAME = 'Math Monster Brawl.app';
 type Arch = 'arm64' | 'x64' | 'universal';
 
 /**
- * Cloud sync (Dropbox, iCloud) does not preserve the symlinks inside an app's
- * frameworks, so the playable app is installed outside the project. Other Macs
- * get a single-file zip, which syncs byte-for-byte.
+ * The project keeps one playable app. A small native launcher caches its sealed
+ * runtime outside cloud sync, where framework symlinks survive intact.
  */
 export function deliveryPaths(home: string, root: string, appName = APP_NAME) {
-  const applications = join(home, 'Applications');
   const stem = basename(appName, '.app');
   const cache = join(home, 'Library', 'Caches', 'math-monster-battle');
   return {
-    applications,
-    app: join(applications, appName),
+    app: join(root, appName),
     // No .app suffix, so Launch Services never lists the old copy as a second game.
-    backup: join(applications, `.${stem}.previous-app`),
-    staging: join(applications, `.${stem}.staging`),
+    backup: join(root, `.${stem}.previous-app`),
+    staging: join(root, 'release', `.${stem}.staging`),
     zip: join(root, `${stem}.zip`),
     // Temporary zips stay in the git-ignored release folder.
     zipPartial: join(root, 'release', `.${stem}.zip.partial`),
     zipPrevious: join(root, 'release', `.${stem}.zip.previous`),
     cache,
-    // ~/Applications is shared by every checkout, so installs are serialized per user.
+    // Downloads are shared by checkouts, so packaging is serialized per user.
     installLock: join(cache, 'install.lock'),
   };
 }
@@ -60,7 +58,7 @@ export function publishRelease(candidate: string, zipSource: string, paths: Publ
 }
 
 /**
- * A backup left in ~/Applications means a swap stopped midway. If the installed
+ * A backup beside the playable app means a swap stopped midway. If the installed
  * app is already the recorded latest build, the swap had finished and the backup
  * can go; otherwise a person must decide which copy to keep.
  */
@@ -177,7 +175,8 @@ async function main(): Promise<void> {
     id, version, revision, fingerprint, arch, createdAt: new Date().toISOString(),
     dirty: Boolean(capture('git', ['status', '--porcelain'])), status: 'building',
     checks: [] as string[], macSigning: 'ad-hoc (not notarized)',
-    app: '', zip: '', appContentSha256: '', error: '',
+    app: '', zip: '', appContentSha256: '', runtimeSha256: '', error: '',
+    delivery: 'portable-cache', nativeLaunchVerified: false,
   };
   mkdirSync(releases, { recursive: true });
   const lock = join(releases, '.package-lock');
@@ -195,19 +194,19 @@ async function main(): Promise<void> {
     try { mkdirSync(PATHS.installLock); installLocked = true; }
     catch { throw new Error(`Another packaging run is installing the app. If none is running, remove ${PATHS.installLock}`); }
     rmSync(PATHS.staging, { recursive: true, force: true }); // Leftovers from interrupted runs.
-    const installedAsar = join(PATHS.app, 'Contents/Resources/app.asar');
-    let latest: { status?: string; appContentSha256?: string } = {};
+    const installedPayload = join(PATHS.app, 'Contents/Resources/runtime.zip');
+    let latest: { status?: string; runtimeSha256?: string } = {};
     try { latest = JSON.parse(readFileSync(join(releases, 'latest.json'), 'utf8')) as typeof latest; } catch { /* first build */ }
     const leftover = leftoverBackupAction({
       backupExists: existsSync(PATHS.backup),
-      installedSha: existsSync(PATHS.backup) && existsSync(installedAsar) ? await sha256(installedAsar) : '',
-      latestStatus: latest.status, latestSha: latest.appContentSha256,
+      installedSha: existsSync(PATHS.backup) && existsSync(installedPayload) ? await sha256(installedPayload) : '',
+      latestStatus: latest.status, latestSha: latest.runtimeSha256,
     });
     if (leftover === 'remove') rmSync(PATHS.backup, { recursive: true, force: true });
     if (leftover === 'stop') {
       throw new Error(`A previous install stopped midway. Keep the copy that works (${PATHS.app} or ${PATHS.backup}), remove the other, then retry.`);
     }
-    // Stage next to the installed app (same volume, outside cloud sync) so the swap is a rename.
+    // Only the link-free outer app enters cloud storage; the runtime stays zipped.
     output = reserveReleaseDirectory(PATHS.staging, id);
     // Build outside cloud-synced folders so File Provider metadata cannot affect packaging.
     buildDirectory = mkdtempSync(join(tmpdir(), 'math-monster-build-'));
@@ -229,15 +228,26 @@ async function main(): Promise<void> {
     rmSync(join(ROOT, 'dist', 'playtest-target.json'), { force: true });
     const app = join(buildDirectory, arch === 'x64' ? 'mac' : `mac-${arch}`, APP_NAME);
     manifest.appContentSha256 = await sha256(join(app, 'Contents/Resources/app.asar'));
+    assertFrameworkLinks(app);
+    run('codesign', ['--verify', '--deep', '--strict', app]);
+    const portable = join(buildDirectory, 'portable', APP_NAME);
+    manifest.runtimeSha256 = await createPortableApp(app, portable, version, arch);
+    const runtimeCheck = join(buildDirectory, 'runtime-check');
+    run('ditto', ['-x', '-k', join(portable, 'Contents/Resources/runtime.zip'), runtimeCheck]);
+    const checkedRuntime = join(runtimeCheck, APP_NAME);
+    assertFrameworkLinks(checkedRuntime);
+    if (await sha256(join(checkedRuntime, 'Contents/Resources/app.asar')) !== manifest.appContentSha256) throw new Error('Runtime ZIP is incomplete');
+    run('codesign', ['--verify', '--deep', '--strict', checkedRuntime]);
     const candidate = join(output, APP_NAME);
-    run('ditto', ['--norsrc', '--noextattr', app, candidate]);
+    run('ditto', ['--norsrc', '--noextattr', portable, candidate]);
     // Remove only Finder/resource-fork metadata on this generated copy, not security attributes.
     for (const attribute of ['com.apple.FinderInfo', 'com.apple.ResourceFork']) {
       const clean = spawnSync('xattr', ['-dr', attribute, candidate], { encoding: 'utf8' });
       if (clean.error || clean.status !== 0) throw new Error(clean.error?.message || clean.stderr || 'Could not clean build metadata');
     }
-    if (await sha256(join(candidate, 'Contents/Resources/app.asar')) !== manifest.appContentSha256) throw new Error('App copy is incomplete');
-    assertFrameworkLinks(candidate);
+    if (await sha256(join(candidate, 'Contents/Resources/runtime.zip')) !== manifest.runtimeSha256) throw new Error('App copy is incomplete');
+    assertPortableFiles(candidate);
+    run('codesign', ['--verify', '--deep', '--strict', candidate]);
 
     // One file for other Macs: zip archives keep the framework links that sync tools drop.
     const zipBuild = join(buildDirectory, basename(PATHS.zip));
@@ -245,12 +255,15 @@ async function main(): Promise<void> {
     const zipCheck = join(buildDirectory, 'zip-check');
     run('ditto', ['-x', '-k', zipBuild, zipCheck]);
     const unzipped = join(zipCheck, APP_NAME);
-    if (await sha256(join(unzipped, 'Contents/Resources/app.asar')) !== manifest.appContentSha256) throw new Error('Zip copy is incomplete');
-    assertFrameworkLinks(unzipped);
+    if (await sha256(join(unzipped, 'Contents/Resources/runtime.zip')) !== manifest.runtimeSha256) throw new Error('Zip copy is incomplete');
+    assertPortableFiles(unzipped);
+    run('codesign', ['--verify', '--deep', '--strict', unzipped]);
 
     if (sourceFingerprint(ROOT) !== fingerprint) throw new Error('Source changed during packaging; this output is not promoted to latest');
     if (interrupted) throw new Error('Packaging was interrupted; the installed app was not changed');
     publishRelease(candidate, zipBuild, PATHS, () => {
+      assertPortableFiles(PATHS.app);
+      run('codesign', ['--verify', '--deep', '--strict', PATHS.app]);
       manifest.app = PATHS.app;
       manifest.zip = PATHS.zip;
       manifest.status = 'ready';
@@ -260,10 +273,8 @@ async function main(): Promise<void> {
       renameSync(latestTemp, join(releases, 'latest.json'));
     });
     console.log(`\nReady: ${PATHS.app}\nDouble-click the app to play. No dev server or installation tools needed.`
-      + `\nOther Macs: copy ${basename(PATHS.zip)} out of Dropbox, unzip it, and drag the app into Applications.`
-      + `\n完成！App 在「個人資料夾 → 應用程式」：${PATHS.app}（Finder 已幫你打開並選取它，也可用 Spotlight 搜尋 Math Monster Brawl）`);
-    // Show the new app in Finder so it is never "somewhere" (skipped in CI).
-    if (!process.env.CI) spawnSync('open', ['-R', PATHS.app], { stdio: 'ignore' });
+      + `\nOther Macs: unzip ${basename(PATHS.zip)} and double-click the app.`
+      + `\nApp 保留在遊戲資料夾；首次啟動自動準備本機快取，不需放進應用程式。`);
   } catch (error) {
     manifest.status = 'failed';
     manifest.error = error instanceof Error ? error.message : String(error);

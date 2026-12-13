@@ -19,6 +19,13 @@ export function getBossMusic(id?: string): BgmTrack | null {
 export function getEncounterMusic(enemy?: MusicEnemy | null, sub?: MusicEnemy | null): BgmTrack {
   const boss = getBossMusic(enemy?.id) || getBossMusic(sub?.id);
   if (boss) return boss;
+  if (enemy?.id === 'algebra_knight') return 'matrix_citadel';
+  if (enemy?.id === 'limit_knight') return 'limit_sanctum';
+  if (enemy?.id === 'topology_knight') return 'orbital_court';
+  if (enemy?.id === 'divergence_demon') return 'divergence_furnace';
+  if (enemy?.id === 'manifold_demon') return 'mobius_cloister';
+  if (enemy?.id === 'blue_butterfly') return 'moonfall_vale';
+  if (enemy?.id === 'nullity_demon') return 'nullspace_court';
   const scene = enemy?.sceneMType || enemy?.mType;
   const tracks: Record<string, BgmTrack> = {
     fire: 'volcano', water: 'coast', electric: 'thunder', steel: 'ironclad', ghost: 'graveyard', rock: 'canyon',

@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import MonsterPortrait from '../ui/MonsterPortrait';
 import VisualAssetGate from '../ui/VisualAssetGate';
+import InfoHint from '../ui/InfoHint';
 import { getSpriteAnimationAsset } from '../../data/spriteAnimationAssets.ts';
 import { getSpriteProfileKey } from '../../data/sprites.ts';
 import { STARTERS } from '../../data/starters.ts';
-import { VERSION } from '../../data/constants';
+import { TIMER_SEC, VERSION } from '../../data/constants';
+import { listSaveSlots } from '../../utils/savegame.ts';
+import type { SaveSlot } from '../../types/battle';
 import { BG_IMGS, BG_IMGS_LOW } from '../../data/sprites.ts';
 import type { StarterId, StarterStage } from '../../types/game';
 import { useI18n } from '../../i18n';
@@ -62,8 +65,7 @@ type TitleScreenProps = {
   onDashboard: TitleAction;
   onDailyChallenge: TitleAction;
   onSettings: TitleAction;
-  onContinue?: TitleAction | null;
-  hasSavedGame?: boolean;
+  onContinue?: (slot: SaveSlot) => void;
   lowPerfMode?: boolean;
 };
 
@@ -120,11 +122,12 @@ export default function TitleScreen({
   onDashboard,
   onDailyChallenge,
   onSettings,
-  onContinue = null,
-  hasSavedGame = false,
+  onContinue,
   lowPerfMode = false,
 }: TitleScreenProps) {
   const { t, locale } = useI18n();
+  const [slots] = useState(listSaveSlots);
+  const [selectedSlot, setSelectedSlot] = useState(slots[0]);
   const starters = useMemo(
     () => normalizeTitleStarters(localizeStarterList(STARTERS, locale)),
     [locale],
@@ -226,22 +229,36 @@ export default function TitleScreen({
       </div>
 
       <section className="title-actions" aria-label="Game start actions">
-        {hasSavedGame && onContinue && (
-          <button
-            className="title-action-btn title-action-btn-continue touch-btn"
-            onClick={onContinue}
-            aria-label={t('a11y.title.continueSave', 'Continue from saved game')}
-          >
-            ▶️ {t('title.mode.continue', 'Continue')}
-          </button>
+        {selectedSlot && onContinue && (
+          <div className="title-action-row">
+            <button
+              className="title-action-btn title-action-btn-continue touch-btn"
+              onClick={() => onContinue(selectedSlot)}
+              aria-label={t('a11y.title.continueSave', 'Continue from saved game')}
+            >
+              ▶️ {t('title.mode.continue', 'Continue')}
+            </button>
+            {slots.length > 1 && (
+              <select className="title-save-slot" value={selectedSlot}
+                aria-label={t('title.saveSlot', 'Saved mode')}
+                onChange={event => setSelectedSlot(event.target.value as SaveSlot)}>
+                {slots.map(slot => <option key={slot} value={slot}>{t(`title.mode.${slot}`, slot)}</option>)}
+              </select>
+            )}
+          </div>
         )}
         <div className="title-action-row">
           <button className="title-action-btn title-action-btn-normal touch-btn" onClick={onStartNormal} aria-label={t('a11y.title.startNormal', 'Start normal mode')}>
             ⚔️ {t('title.mode.normal', 'Normal')}
           </button>
+          <div className="title-action-with-help">
           <button className="title-action-btn title-action-btn-timed touch-btn" onClick={onStartTimed} aria-label={t('a11y.title.startTimed', 'Start timed mode')}>
             ⏱️ {t('title.mode.timed', 'Timed')}
           </button>
+          <InfoHint label={`${t('title.mode.timed', 'Timed')} · ${t('ui.help.details', 'Details')}`}>
+            <p>{t('title.timedHint', 'Timed mode: answer within {seconds} seconds', { seconds: TIMER_SEC })}</p>
+          </InfoHint>
+          </div>
         </div>
         <div className="title-mode-grid">
           <button className="title-action-btn title-action-btn-coop touch-btn" onClick={onStartCoop} aria-label={t('a11y.title.startCoop', 'Start co-op mode')}>
@@ -251,7 +268,6 @@ export default function TitleScreen({
             ⚔️ {t('title.mode.pvp', 'PvP')}
           </button>
         </div>
-        <div className="title-timed-hint">{t('title.timedHint', 'Timed mode: answer within 5 seconds')}</div>
 
         <div className="title-feature-grid">
           {featureButtons.map((b) => (

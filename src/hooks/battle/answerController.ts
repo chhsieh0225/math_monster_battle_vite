@@ -1,5 +1,4 @@
 import {
-  createPlayerAnswerHandlers,
   createPvpAnswerHandlers,
 } from './flowHandlers.ts';
 import {
@@ -85,7 +84,6 @@ export function runAnswerController({
   }
   if (pvpHandled) return;
 
-  const playerHandlers = createPlayerAnswerHandlers(playerHandlerDeps);
   const handled = runStandardAnswerFlow({
     choice,
     state,
@@ -94,7 +92,7 @@ export function runAnswerController({
     appendSessionEvent,
     updateAbility,
     markCoopRotatePending,
-    handlers: playerHandlers,
+    handlers: playerHandlerDeps,
   });
   if (!handled) {
     // Defensive unlock: avoid freezing the question UI when answer flow cannot proceed.

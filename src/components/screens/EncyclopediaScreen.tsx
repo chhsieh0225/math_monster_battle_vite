@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import MonsterPortrait from '../ui/MonsterPortrait';
+import InfoHint from '../ui/InfoHint';
 import { getSpriteProfileKey } from '../../data/sprites.ts';
 import { ENC_ENTRIES, ENC_TOTAL, STARTER_ENTRIES, groupEncyclopediaEntries } from '../../data/encyclopedia.ts';
 import type { EncyclopediaRank } from '../../data/encyclopedia.ts';
@@ -360,6 +361,8 @@ export default function EncyclopediaScreen({ encData = {}, onBack }: Encyclopedi
                   '--enc-rarity-border': `${rc}44`,
                 };
                 const milestones = MILESTONES_BY_EMOJI.get(emoji);
+                const nextMilestone = milestones?.filter(m => count < (m.required ?? 0))
+                  .sort((a, b) => (a.required ?? 0) - (b.required ?? 0))[0];
                 return (
                   <div key={emoji} className={`enc-drop-card ${owned ? 'is-owned' : 'is-locked'}`} style={dropStyle}>
                     <div className={`enc-drop-emoji ${owned ? '' : 'is-locked'}`}>{emoji}</div>
@@ -368,7 +371,8 @@ export default function EncyclopediaScreen({ encData = {}, onBack }: Encyclopedi
                       {owned ? `×${count > 999 ? '999+' : count}` : '???'}
                     </div>
                     <div className="enc-drop-rarity">{t(`drop.rarity.${rarity}`, rarity)}</div>
-                    <div className="enc-drop-desc">{t(descKey, descFallback)}</div>
+                    <InfoHint label={`${t(nameKey, nameFallback)} · ${t('ui.help.details', 'Details')}`} className="enc-drop-help">
+                      <p>{t(descKey, descFallback)}</p>
                     {milestones && milestones.length > 0 && owned && (
                       <div className="enc-drop-milestones">
                         {milestones.map((m) => {
@@ -388,6 +392,12 @@ export default function EncyclopediaScreen({ encData = {}, onBack }: Encyclopedi
                         })}
                       </div>
                     )}
+                    </InfoHint>
+                    {nextMilestone && owned && <div className="enc-drop-progress">
+                      <div className="enc-milestone-bar"><div className="enc-milestone-fill"
+                        style={{ width: `${Math.min(100, count / (nextMilestone.required ?? 1) * 100)}%` }} /></div>
+                      <span>{t('drop.milestone.next', 'Next reward: {count}/{target}', { count, target: nextMilestone.required ?? 0 })}</span>
+                    </div>}
                   </div>
                 );
               })}

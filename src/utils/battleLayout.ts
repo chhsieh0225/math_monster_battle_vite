@@ -84,6 +84,9 @@ export function getEnemyFrameRequest(enemyId: string | undefined, frameWidth: nu
   // Enlarge the entire registered frame, never individual poses or the source texture.
   switch (normalizeEnemyVisualId(enemyId)) {
     case 'limit_knight':
+    case 'divergence_demon':
+    case 'manifold_demon':
+    case 'nullity_demon':
     case 'topology_knight':
     case 'algebra_knight': return frameWidth * 1.32;
     case 'blue_butterfly': return frameWidth * 1.18;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as sprites from './sprites.ts';
 import { PROFILES } from './spriteProfiles.ts';
-import { fitSpriteAtlas, getSpriteAtlasEnvelope, getSpriteAnimationAsset, getSpritePosePosition, SPRITE_ANIMATION_ASSETS } from './spriteAnimationAssets.ts';
+import { fitSpriteAtlas, getSpriteAtlasEnvelope, getSpriteAnimationAsset, getSpritePosePosition, getSpriteMouthAnchor, SPRITE_ANIMATION_ASSETS } from './spriteAnimationAssets.ts';
 
 const registration = JSON.parse(readFileSync(new URL('../../public/sprites/visual-pilot/registration-v2.json', import.meta.url), 'utf8'));
 const wolfRegistration = JSON.parse(readFileSync(new URL('../../public/sprites/visual-pilot/registration-wolf-v1.json', import.meta.url), 'utf8'));
@@ -16,19 +16,21 @@ const guardianRegistration = JSON.parse(readFileSync(new URL('../../public/sprit
 const guardianKeys = Object.values(guardianRegistration.assets).map((record) => record.key);
 const frontierRegistration = JSON.parse(readFileSync(new URL('../../public/sprites/visual-pilot/registration-frontier-v1.json', import.meta.url), 'utf8'));
 const frontierKeys = Object.values(frontierRegistration.assets).map((record) => record.key);
-const records = { ...registration.assets, ...wolfRegistration.assets, ...fireRegistration.assets, ...rosterRegistration.assets, ...refinedRegistration.assets, ...unifiedRegistration.assets, ...guardianRegistration.assets, ...frontierRegistration.assets };
+const demonRegistration = JSON.parse(readFileSync(new URL('../../public/sprites/visual-pilot/registration-demons-v1.json', import.meta.url), 'utf8'));
+const demonKeys = Object.values(demonRegistration.assets).map((record) => record.key);
+const records = { ...registration.assets, ...wolfRegistration.assets, ...fireRegistration.assets, ...rosterRegistration.assets, ...refinedRegistration.assets, ...unifiedRegistration.assets, ...guardianRegistration.assets, ...frontierRegistration.assets, ...demonRegistration.assets };
 
-test('all 62 forms have explicit factory identities and complete eight-pose art', () => {
-  assert.equal(Object.keys(sprites.SPRITE_IMGS).length, 62);
-  assert.equal(Object.keys(PROFILES).length, 62);
+test('all 65 forms have explicit factory identities and complete eight-pose art', () => {
+  assert.equal(Object.keys(sprites.SPRITE_IMGS).length, 65);
+  assert.equal(Object.keys(PROFILES).length, 65);
   for (const [key, profile] of Object.entries(PROFILES)) {
     assert.equal(sprites.getSpriteProfileKey(sprites[key]), key);
     assert.ok(profile.imgKey in sprites.SPRITE_IMGS);
     assert.ok(getSpriteAnimationAsset(key), `${key} must not silently fall back to original art`);
   }
   assert.deepEqual(Object.keys(SPRITE_ANIMATION_ASSETS).sort(), Object.keys(sprites.SPRITE_IMGS).sort());
-  assert.equal(new Set(Object.values(SPRITE_ANIMATION_ASSETS).map((art) => art.file)).size, 62);
-  assert.equal(Object.keys(records).length, 113, 'previous drawings retained for comparison and rollback');
+  assert.equal(new Set(Object.values(SPRITE_ANIMATION_ASSETS).map((art) => art.file)).size, 65);
+  assert.equal(Object.keys(records).length, 116, 'previous drawings retained for comparison and rollback');
   assert.equal(getSpriteAnimationAsset('missing'), null);
   assert.equal(getSpriteAnimationAsset(), null);
   assert.equal(sprites.getSpriteProfileKey(() => ''), undefined);
@@ -57,7 +59,7 @@ test('unified painted art completes the remaining 49 forms with unique sources a
   assert.equal(sources.length, 49);
   assert.equal(new Set(sources.map((source) => source.source)).size, 49);
   assert.deepEqual(sources.map((source) => source.key).sort(), Object.keys(SPRITE_ANIMATION_ASSETS)
-    .filter((key) => key !== 'ghost' && key !== 'player_fire0' && !guardianKeys.includes(key) && !frontierKeys.includes(key)).sort());
+    .filter((key) => key !== 'ghost' && key !== 'player_fire0' && !guardianKeys.includes(key) && !frontierKeys.includes(key) && !demonKeys.includes(key)).sort());
   assert.equal(Object.keys(unifiedRegistration.assets).length, 49);
   for (const source of sources) {
     const record = unifiedRegistration.assets[source.output];
@@ -79,6 +81,22 @@ test('dark dragon phase two has independent artwork, not a recolored reference t
   const recordsByFile = Object.fromEntries(Object.values(records).map((record) => [record.file, record]));
   assert.notEqual(recordsByFile[first.art.file].sourceSha256, recordsByFile[second.art.file].sourceSha256);
   assert.notEqual(recordsByFile[first.art.file].sha256, recordsByFile[second.art.file].sha256);
+});
+
+test('both dark king forms emit from the strike-pose mouth and mirror with the physical slot', () => {
+  const placement = { cx: 250, cy: 140, width: 220, height: 220 * 100 / 120 };
+  for (const key of ['darkLordSVG', 'bossDarkPhase2SVG']) {
+    const enemy = getSpriteMouthAnchor(key, placement);
+    const player = getSpriteMouthAnchor(key, placement, true);
+    assert.ok(enemy.cx < placement.cx - placement.width * .2, 'mouth is toward the opponent, not the wing');
+    assert.ok(enemy.cy > placement.cy, 'the mouth lies below the empty upper half of the atlas frame');
+    assert.equal(player.cy, enemy.cy);
+    assert.ok(Math.abs(player.cx + enemy.cx - placement.cx * 2) < .00001);
+    const scaled = getSpriteMouthAnchor(key, { ...placement, width: placement.width / 2, height: placement.height / 2 });
+    assert.ok(Math.abs(scaled.cx - placement.cx - (enemy.cx - placement.cx) / 2) < .00001);
+  }
+  assert.equal(getSpriteMouthAnchor('missing', placement), undefined);
+  assert.equal(getSpriteMouthAnchor(undefined, placement), undefined);
 });
 
 test('new roster sources and decoded pose registrations cover exactly the shipped batch', () => {

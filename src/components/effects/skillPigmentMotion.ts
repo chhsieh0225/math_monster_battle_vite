@@ -1,8 +1,10 @@
-import { getSkillChoreography } from './skillChoreography.ts';
-import { clamp01, getPaintedFrame, tidalSeed } from './skillEffectModel.ts';
+import { getSkillChoreography, getChoreographyCadence } from './skillChoreography.ts';
+import { clamp01, getPaintedFrame, getSkillBeat, tidalSeed } from './skillEffectModel.ts';
 import type { BattleEffectClock, TidalLayout } from './skillEffectModel.ts';
 import type { PlacePigment } from './signatureSkillMotion.ts';
 import { drawSolarSkill } from './solarSkill.ts';
+import { drawGuardianRadiance } from './guardianSkillRadiance.ts';
+import { drawDarkDragonSkill } from './darkDragonSkill.ts';
 
 const TAU = Math.PI * 2;
 const out = (v: number) => 1 - (1 - clamp01(v)) ** 3;
@@ -63,14 +65,20 @@ function drawIceSkill(clock: BattleEffectClock, layout: TidalLayout, put: PlaceP
     }
   } else {
     for (let i = 0; i < 2 + tier; i++) {
+      const beat = getSkillBeat(f, i * 86, i ? 170 : 300, 150);
+      if (!beat.visible) continue;
       const side = i - (1 + tier) / 2;
-      const drop = contact ? 1 : clamp01((p - i * .045) / (1 - i * .045)) ** 2;
+      const drop = beat.progress ** 2;
       const h = size * (1.1 - Math.abs(side) * .12);
       const end = floor - h * .39;
       const start = Math.max(h * .52 + 6, end - size * .8);
-      const alpha = contact ? fade * (1 - clamp01((age - 70) / 190)) : clamp01(p * 5);
+      const alpha = beat.alpha;
       form(Math.max(h * .3, Math.min(width - h * .3, aimX + side * size * .26)),
         start + (end - start) * drop, h * .7, h, side * .14, alpha, i * .19);
+      if (beat.landed) {
+        const x = Math.max(h * .3, Math.min(width - h * .3, aimX + side * size * .26));
+        put(6, x, floor - h * .15, h * .53, h * .53, side * .14, alpha * Math.exp(-beat.age / 85) * .8);
+      }
     }
   }
   if (!contact) return;
@@ -261,6 +269,11 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
   if (!f.visible) return true;
   const { source: a, target: b, direction: dir, width, height } = layout;
   const { action, pigment, density } = plan;
+  if (pigment === 'umbral') {
+    drawDarkDragonSkill(clock, layout, put, action);
+    return true;
+  }
+  if (plan.radiance) drawGuardianRadiance(clock, layout, put, plan);
   if (pigment === 'solar') {
     drawSolarSkill(clock, layout, put, action);
     return true;
@@ -282,6 +295,7 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
   const gx = Math.max(size * .72, Math.min(width - size * .72, b.cx));
   const dx = b.cx - a.cx, dy = b.cy - a.cy, angle = Math.atan2(dy, dx);
   const age = f.contactAge, p = f.flight, fade = f.fade, tier = f.tier;
+  const cadence = getChoreographyCadence(plan, tier);
   const phase = f.contact ? age / 230 : f.age / 230;
   const travel = p * p * (3 - 2 * p);
   const x = a.cx + dx * travel, y = a.cy + dy * travel;
@@ -327,23 +341,26 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
       form(phase, a.cx + dx * p * .44, a.cy + dy * p * .44, size * .4, size * .3,
         -.45 * dir, Math.sin(p * Math.PI) * .4, dir);
     } else {
-      const count = action === 'cross' || action === 'clamp' ? 2 : action === 'claws' ? 1 : density;
+      const count = cadence?.count ?? (action === 'clamp' ? 2 : action === 'claws' ? 1 : density);
       for (let i = 0; i < count; i++) {
-        const local = age - i * (action === 'clamp' ? 0 : 32);
+        const local = age - i * (cadence?.gap ?? (action === 'clamp' ? 0 : 32));
         if (local < 0) continue;
-        const sweep = out((local + 20) / 155), tail = 1 - clamp01((local - 140) / 230);
-        const turn = action === 'cross' ? -.65 + i * 1.5 : -.8 + sweep * .9;
+        const sweep = out((local + 12) / (cadence ? 100 : 155));
+        const tail = cadence ? getSkillBeat(f, i * cadence.gap, 0, cadence.tail).alpha : fade * (1 - clamp01((local - 140) / 230));
+        const turn = action === 'cross' ? -.65 + i * 1.5 : -.8 + sweep * .9 + (cadence && i % 2 ? 1.1 : 0);
         const offset = action === 'clamp' ? (i ? 1 : -1) * size * (.5 - sweep * .25) : 0;
         const parallel = action === 'claws' || action === 'cut' ? (i - (count - 1) / 2) * size * .22 : 0;
         form(Math.min(.74, sweep * .74), b.cx + offset - (metalClaw ? dir * size * .2 : 0), b.cy + parallel - (metalClaw ? size * .12 : 0),
           size * (action === 'clamp' ? .66 : metalClaw ? 1.3 : 1.15),
-          size * (metalClaw ? 1.25 : action === 'claws' ? .66 : .98), turn * dir, fade * tail * .95, i && action === 'clamp' ? -dir : dir);
+          size * (metalClaw ? 1.25 : action === 'claws' ? .66 : .98), turn * dir, tail * .95, i && action === 'clamp' ? -dir : dir);
+        if (cadence) put(6, b.cx + dir * (i % 2 ? -.12 : .12) * size, b.cy + parallel,
+          size * (.22 + sweep * .2), size * (.22 + sweep * .2), turn * dir, tail * Math.exp(-local / 65) * .58);
       }
       ground(1.08, .25); burst(.52, .48);
     }
   } else if (action === 'meteor' || action === 'rain' || action === 'bolt' || action === 'thunder') {
     const thunder = action === 'bolt' || action === 'thunder';
-    const count = action === 'bolt' ? 1 : action === 'thunder' ? 2 + tier : Math.min(5, density + tier - 1);
+    const count = cadence?.count ?? (action === 'bolt' ? 1 : 2 + tier);
     ground(.75 + (f.contact ? out(age / 220) * .7 : p * .2), f.contact ? .7 : p * .38);
     for (let i = 0; i < count; i++) {
       const local = age - i * 23;
@@ -354,17 +371,25 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         const alpha = f.contact && local >= 0 ? fade * (1 - clamp01((local - 100) / 260)) : p * .15;
         form(phase + i * .23, gx + spread, groundY - h * .48, size * (i ? .42 : .64), h, side * .08, alpha * (i ? .72 : 1), i % 2 ? -1 : 1);
       } else {
-        const drop = f.contact ? 1 : clamp01((p - i * .03) / (1 - i * .03)) ** 2.4;
+        const beat = getSkillBeat(f, i * (cadence?.gap ?? 86), i ? 170 : 300, 150);
+        if (!beat.visible) continue;
+        const drop = beat.progress ** 2.4;
         const end = groundY - h * .35;
         const apex = Math.max(h * .5 + 6, end - size * .8);
-        const offset = f.contact ? out(local / 150) * size * .07 : (1 - drop) * size * .27 * dir;
-        const alpha = f.contact ? fade * (1 - clamp01((local - 80) / 250)) : clamp01(p * 4);
+        const offset = beat.landed ? out(beat.age / 150) * size * .035 : (1 - drop) * size * .27 * dir;
+        const alpha = beat.alpha;
         form(phase + i * .17, gx + spread + offset, apex + (end - apex) * drop,
           h * (pigment === 'sword' ? .55 : .85), h,
           (pigment === 'sword' ? Math.PI : pigment === 'ember' ? 1.5 : -.18 * dir) + side * .1, alpha * (i ? .8 : 1));
+        // Each landing gets its own short light bounce, not one flash for the whole formation.
+        if (beat.landed) {
+          put(5, gx + spread, groundY, h * (.5 + out(beat.age / 110) * .38), h * .15, 0, alpha * .62);
+          put(6, gx + spread, groundY - h * .13, h * .55, h * .48, side * .1,
+            alpha * Math.exp(-beat.age / 65) * .72);
+        }
       }
     }
-    burst(1.17, .57);
+    if (thunder) burst(1.17, .57);
     if (f.contact && clock.effect.skillId === 'monster:storm_feathers') mark(1.12, .72);
   } else if (action === 'ripple' || action === 'breath') {
     if (action === 'ripple') {
@@ -390,8 +415,9 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
   } else if (action === 'vortex' || action === 'halo' || action === 'knot' || action === 'mirror' || action === 'swarm') {
     const swirl = action === 'vortex', mirror = action === 'mirror', knot = action === 'knot';
     const metalOrbit = action === 'halo' && pigment === 'knot' && Boolean(plan.finish);
+    const holyHalo = action === 'halo' && plan.radiance === 'integral';
     const bladeOrbit = action === 'halo' && pigment === 'sword' && Boolean(plan.finish);
-    const count = bladeOrbit ? 3 + tier : swirl || knot || metalOrbit ? 3 : Math.min(8, density + tier * 2);
+    const count = bladeOrbit ? 3 + tier : holyHalo ? 2 + Number(tier === 3) : swirl || knot || metalOrbit ? 3 : Math.min(8, density + tier * 2);
     const collapse = f.contact ? out(age / (mirror ? 200 : 380)) : 0;
     const radius = size * (.17 + p * .38) * (1 - collapse * (action === 'swarm' ? .6 : .8));
     for (let i = 0; i < count; i++) {
@@ -402,6 +428,10 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         const sx = Math.max(size * .2, Math.min(width - size * .2, b.cx + Math.cos(turn) * outer));
         form(phase + i * .16, sx, b.cy + Math.sin(turn) * outer * .72, size * .42, size * .76,
           turn + Math.PI / 2, fade * (.88 + Math.sin(turn) * .08));
+      } else if (holyHalo) {
+        const span = size * (1.3 - i * .2) * (1 - collapse * .17);
+        form(phase + i * .2, b.cx, b.cy + size * .08, span, span * (.68 + i * .08),
+          (i % 2 ? -1 : 1) * (.18 + phase * .2), fade * (.83 - i * .12));
       } else if (metalOrbit) {
         form(phase + i * .22, b.cx, b.cy, size * (1.15 - i * .09), size * .78,
           i * Math.PI / 3 + phase * .32, fade * (.9 - i * .09));
@@ -469,18 +499,26 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
     if (action === 'matrix' || action === 'cage') {
       const count = action === 'matrix' ? 3 : 5;
       for (let i = 0; i < count; i++) {
+        const beat = getSkillBeat(f, i * (cadence?.gap ?? 62), 0, 240);
+        if (!beat.visible || !beat.landed) continue;
+        const panelRise = out((beat.age + 8) / 100);
         const lateral = (i - (count - 1) / 2) * size * (action === 'matrix' ? .35 : .24);
-        form(phase + i * .18, gx + lateral, groundY - size * .47 * rise, size * (action === 'matrix' ? .48 : .23),
-          size * 1.06 * rise, 0, fade * .87);
+        form(phase + i * .18, gx + lateral, groundY - size * .47 * panelRise, size * (action === 'matrix' ? .48 : .23),
+          size * 1.06 * panelRise, 0, beat.alpha * .87);
       }
       put(7, gx, groundY - size * .45, size * 1.25, size * 1.15 * rise, 0, fade * .7);
     } else if (action === 'blades') {
       const count = 3 + (tier - 1) * 2;
       for (let i = 0; i < count; i++) {
+        const beat = getSkillBeat(f, i * 52, 0, 185);
+        if (!beat.visible || !beat.landed) continue;
+        const bladeRise = out((beat.age + 7) / 86);
         const turn = i / count * TAU, radius = size * .44;
-        const h = size * (.65 + Math.sin(turn) * .15) * rise;
+        const h = size * (.65 + Math.sin(turn) * .15) * bladeRise;
         form(phase + i * .12, gx + Math.cos(turn) * radius, groundY + Math.sin(turn) * size * .1 - h * .36,
-          h * .46, h, Math.cos(turn) * .22, fade * .9);
+          h * .46, h, Math.cos(turn) * .22, beat.alpha * .9);
+        put(5, gx + Math.cos(turn) * radius, groundY + Math.sin(turn) * size * .1,
+          size * .34, size * .1, 0, beat.alpha * .5);
       }
     } else if (action === 'bloom') {
       const count = 3 + tier;
@@ -493,11 +531,15 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
     } else {
       const count = Math.min(5, density + tier - 1);
       for (let i = 0; i < count; i++) {
-        const localRise = f.contact ? out((age - i * 16 + 20) / 125) : rise;
+        const beat = cadence ? getSkillBeat(f, i * cadence.gap, 0, cadence.tail) : null;
+        if (beat && (!beat.visible || !beat.landed)) continue;
+        const localRise = beat ? out((beat.age + 5) / (pigment === 'ember' ? 52 : 105)) : rise;
         const h = size * (1.08 - Math.abs(i - (count - 1) / 2) * .13) * localRise;
         const side = i - (count - 1) / 2;
         form(phase + i * .21, gx + side * size * .24, groundY - h * .4,
-          size * .7, h, side * .11, fade * .94, i % 2 ? -1 : 1);
+          size * .7, h, side * .11, (beat?.alpha ?? fade) * .94, i % 2 ? -1 : 1);
+        if (beat && pigment === 'ember') put(6, gx + side * size * .24, groundY - h * .18,
+          size * .6, size * .48, side * .1, beat.alpha * Math.exp(-beat.age / 65) * .7);
       }
     }
   }

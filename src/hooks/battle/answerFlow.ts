@@ -29,7 +29,10 @@ type BattleQuestion = LearningQuestion & {
 
 type BattleState = {
   battleMode?: string;
+  coopActiveSlot?: 'main' | 'sub';
+  pHpSub?: number;
   allySub?: StarterLite | null;
+  phase?: string;
   selIdx?: number | null;
   q?: BattleQuestion | null;
   timedMode?: boolean;
@@ -101,7 +104,9 @@ export function buildAnswerContext({
     isCoopBattleMode(state.battleMode)
     && actingStarter
     && state.allySub
-    && actingStarter.id === state.allySub.id,
+    && (state.coopActiveSlot
+      ? state.coopActiveSlot === 'sub' && (state.pHpSub ?? 0) > 0
+      : actingStarter.id === state.allySub.id),
   );
 
   const correct = choice === state.q.answer;

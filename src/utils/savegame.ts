@@ -11,21 +11,32 @@
  * JSON-serialisable.  We strip functions on write and re-attach them on read
  * by looking up IDs and active sprite keys in the shared content registries.
  *
- * Storage key: "mathMonsterBattle_save"
+ * One checkpoint per mode. The original single key remains readable.
  */
 
 import { readJson, writeJson, removeKey } from './storage.ts';
 import { STARTERS } from '../data/starters.ts';
 import { getMonsterSprite } from '../data/monsters.ts';
 import { getEnemyPersonality } from '../data/enemyPersonalities.ts';
-import { BOSS_IDS } from '../data/monsterConfigs.ts';
+import { BOSS_IDS, MONSTER_CONFIGS } from '../data/monsterConfigs.ts';
 import type { StarterId } from '../types/game';
-import type { BattleMode, EnemyVm, StarterVm } from '../types/battle';
+import type { BattleMode, EnemyVm, StarterVm, SaveSlot } from '../types/battle';
+import { randomToken } from './prng.ts';
 import type { BattleState } from '../hooks/battle/battleReducer.ts';
 import { isSerialExpeditionRun, type ExpeditionRun, type SerialExpeditionRun } from './expeditionRun.ts';
 
 const SAVE_KEY = 'mathMonsterBattle_save';
 const SAVE_VERSION = 1;
+const SLOTS: SaveSlot[] = ['normal', 'timed', 'coop'];
+const slotKey = (slot: SaveSlot) => `${SAVE_KEY}_${slot}`;
+
+export function saveSlot(mode: BattleMode, timed: boolean, challenge = false): SaveSlot | null {
+  if (challenge || mode === 'pvp') return null;
+  if (mode === 'coop' || mode === 'double') return 'coop';
+  return timed ? 'timed' : 'normal';
+}
+
+export type Checkpoint = { slot: SaveSlot; id: string | number };
 
 // ─── Serialisable slice types ────────────────────────────────────
 
@@ -38,6 +49,7 @@ type SerialEnemyVm = Omit<EnemyVm, 'svgFn' | 'personality'> & {
 export type SaveSnapshot = {
   version: number;
   ts: number; // Date.now() at save time
+  saveId?: string;
 
   // Run metadata
   battleMode: BattleMode;
@@ -100,6 +112,10 @@ function rehydrateEnemy(e: SerialEnemyVm): EnemyVm | null {
   const personality = personalityId ? getEnemyPersonality(personalityId) : undefined;
   if (personalityId && !personality) return null;
   const baseId = e.id.startsWith('pvp_') ? e.id.slice(4) : e.id;
+  // Refresh renamed demons without changing saved stats, forms or route progress.
+  if (['divergence_demon', 'manifold_demon', 'nullity_demon'].includes(baseId)) {
+    fields.name = MONSTER_CONFIGS.find(monster => monster.id === baseId)?.name ?? fields.name;
+  }
   const isWildStarter = baseId.startsWith('wild_starter_');
   const wildStarterId = isWildStarter ? baseId.replace('wild_starter_', '') : null;
 
@@ -177,6 +193,7 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 function isSaveSnapshot(value: unknown): value is SaveSnapshot {
   if (!isRecord(value) || value.version !== SAVE_VERSION || !isRecord(value.battle)) return false;
+  if (!isNonNegativeNumber(value.ts) || (value.saveId !== undefined && typeof value.saveId !== 'string')) return false;
   if (typeof value.battleMode !== 'string' || !['single', 'double', 'coop', 'pvp'].includes(value.battleMode)) return false;
   if (typeof value.timedMode !== 'boolean' || typeof value.starterId !== 'string') return false;
   if (value.allySubId !== null && typeof value.allySubId !== 'string') return false;
@@ -211,19 +228,46 @@ function isSerialEnemy(enemy: unknown): enemy is SerialEnemyVm {
 
 // ─── Public API ──────────────────────────────────────────────────
 
+function readSlot(slot: SaveSlot): SaveSnapshot | null {
+  const snapshot = readJson<unknown>(slotKey(slot), null) ?? readJson<unknown>(SAVE_KEY, null);
+  return isSaveSnapshot(snapshot) && saveSlot(snapshot.battleMode, snapshot.timedMode) === slot ? snapshot : null;
+}
+
+export function listSaveSlots(): SaveSlot[] {
+  return SLOTS.flatMap(slot => {
+    const snapshot = readSlot(slot);
+    return snapshot && restoreSnapshot(snapshot, slot) ? [{ slot, ts: snapshot.ts }] : [];
+  }).sort((a, b) => b.ts - a.ts).map(entry => entry.slot);
+}
+
 export function hasSave(): boolean {
-  return loadSave() !== null;
+  return listSaveSlots().length > 0;
+}
+
+function removeLegacySlot(slot: SaveSlot): void {
+  const legacy = readJson<unknown>(SAVE_KEY, null);
+  if (isSaveSnapshot(legacy) && saveSlot(legacy.battleMode, legacy.timedMode) === slot) removeKey(SAVE_KEY);
 }
 
 export function writeSave(snapshot: SaveSnapshot): boolean {
-  return writeJson(SAVE_KEY, snapshot);
+  const slot = saveSlot(snapshot.battleMode, snapshot.timedMode);
+  if (!slot || !isSaveSnapshot(snapshot) || !restoreSnapshot(snapshot, slot)) return false;
+  if (!writeJson(slotKey(slot), snapshot)) return false;
+  removeLegacySlot(slot);
+  return true;
 }
 
-export function clearSave(): boolean {
-  return removeKey(SAVE_KEY);
+// Ending a different run (including a second tab) must never delete a newer save.
+export function clearSave(checkpoint: Checkpoint | null): boolean {
+  if (!checkpoint) return false;
+  const snapshot = readSlot(checkpoint.slot);
+  if (!snapshot || (snapshot.saveId ?? snapshot.ts) !== checkpoint.id) return false;
+  removeLegacySlot(checkpoint.slot);
+  return removeKey(slotKey(checkpoint.slot));
 }
 
 export type LoadedSave = {
+  checkpoint: Checkpoint;
   battleMode: BattleMode;
   timedMode: boolean;
   nextRound: number;
@@ -245,10 +289,13 @@ function rehydrateEnemies(list: SerialEnemyVm[]): EnemyVm[] | null {
   return enemies;
 }
 
-export function loadSave(): LoadedSave | null {
-  const snapshot = readJson<unknown>(SAVE_KEY, null);
-  if (!isSaveSnapshot(snapshot)) return null;
+export function loadSave(slot: SaveSlot | undefined = listSaveSlots()[0]): LoadedSave | null {
+  if (!slot) return null;
+  const snapshot = readSlot(slot);
+  return snapshot ? restoreSnapshot(snapshot, slot) : null;
+}
 
+function restoreSnapshot(snapshot: SaveSnapshot, slot: SaveSlot): LoadedSave | null {
   const starter = rehydrateStarter(snapshot.starterId, snapshot.starterStageIdx);
   if (!starter) return null;
   if (snapshot.battle.mHits.length !== starter.moves.length || snapshot.battle.mLvls.length !== starter.moves.length) return null;
@@ -280,6 +327,7 @@ export function loadSave(): LoadedSave | null {
   }
 
   return {
+    checkpoint: { slot, id: snapshot.saveId ?? snapshot.ts },
     battleMode: snapshot.battleMode,
     timedMode: snapshot.timedMode,
     nextRound: snapshot.nextRound,
@@ -310,6 +358,7 @@ export function buildSaveSnapshot(args: {
   return {
     version: SAVE_VERSION,
     ts: Date.now(),
+    saveId: randomToken(12),
     battleMode: args.battleMode,
     timedMode: args.timedMode,
     nextRound: args.nextRound,

@@ -53,7 +53,7 @@ test('buildPvpAnswerHandlerDeps maps runtime/ui/pvp/battle setters correctly', (
 
 test('buildPlayerAnswerHandlerDeps maps battle/ui/runtime/callback sources correctly', () => {
   const runtime = {
-    ...makeFnMap(['safeTo', 'chance', 'getCollectionDamageScale']),
+    ...makeFnMap(['safeTo', 'chance', 'rand', 'getCollectionDamageScale']),
     sr: { current: { marker: 'state' } },
     sfx: { play: () => {} },
     challengeDamageMult: 1.1,
@@ -87,7 +87,10 @@ test('buildPlayerAnswerHandlerDeps maps battle/ui/runtime/callback sources corre
   });
 
   assert.equal(deps.sr, runtime.sr);
+  assert.equal(deps.rand, runtime.rand);
   assert.equal(deps.challengeDamageMult, runtime.challengeDamageMult);
+  assert.equal(deps.challengeComboMult, runtime.challengeComboMult);
+  assert.equal(deps.setConsecutiveWrong, battleFields.setConsecutiveWrong);
   assert.equal(deps.setTW, battleFields.setTW);
   assert.equal(deps.setShattered, battleFields.setShattered);
   assert.equal(deps.setTideStack, battleFields.setTideStack);

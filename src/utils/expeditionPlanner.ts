@@ -121,6 +121,7 @@ export function addUnlockedSideRoutes(plan: ExpeditionPlan, secrets: readonly st
   const floors = plan.floors.map((floor) => {
     if (floor.floor < fromFloor || floor.options.length >= 3) return floor;
     const branch = WORLD_SIDE_ROUTES.find((route) => route.floors.includes(floor.floor)
+      && (!route.expeditions || route.expeditions.includes(plan.expeditionId))
       && secrets.includes(route.secret)
       && !(route.id === 'frost_cove' && excluded.includes('tiger')));
     if (!branch || floor.options.some((option) => option.sideRouteId === branch.id)) return floor;

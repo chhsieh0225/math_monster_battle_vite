@@ -67,10 +67,10 @@ export const CHARACTER_SKILL_RECIPES = {
     r('fall', 'frost', `${crystal} M-38 -28 L-22 -4 L-30 22 L-44 -4Z M38 -28 L22 -4 L30 22 L44 -4Z M-38 36 L38 36`),
   ],
   boss: [
-    r('slash', 'claw', `${claw} M0 -42 L-8 -16 L10 -22 L2 8`, '#facc15'),
-    r('orbit', 'storm', `${bolt} M-40 16 A44 32 0 1 1 36 24 M-30 26 L-40 16 L-44 34`, '#c4b5fd'),
-    r('beam', 'breath', 'M-42 -24 L-12 -16 L8 -34 L40 0 L8 34 L-12 16 L-42 24 L-26 0Z M-14 -6 L26 0 L-14 6'),
-    r('fall', 'bolt', `${bolt} M-42 -26 L-32 8 L-20 -4 L-16 32 M42 -26 L32 8 L20 -4 L16 32 M-38 40 L38 40`, '#facc15'),
+    r('slash', 'claw', `${claw} M0 -42 L-8 -16 L10 -22 L2 8`, '#d2c4ff', '#29203e'),
+    r('orbit', 'storm', `${bolt} M-40 16 A44 32 0 1 1 36 24 M-30 26 L-40 16 L-44 34`, '#ddd5ff', '#312341'),
+    r('beam', 'breath', 'M-42 -24 L-12 -16 L8 -34 L40 0 L8 34 L-12 16 L-42 24 L-26 0Z M-14 -6 L26 0 L-14 6', '#f6a4cb', '#32202e'),
+    r('fall', 'bolt', `${bolt} M-42 -26 L-32 8 L-20 -4 L-16 32 M42 -26 L32 8 L20 -4 L16 32 M-38 40 L38 40`, '#e9ddff', '#241c36'),
   ],
   boss_hydra: [
     r('slash', 'fang', 'M-38 -32 L-28 28 L-12 -22 M38 -32 L28 28 L12 -22 M-12 -30 L0 38 L12 -30', '#d9f99d', '#a3e635'),
@@ -140,6 +140,21 @@ const MONSTER_RECIPES: Record<string, SkillRecipe> = {
 };
 
 export const GUARDIAN_SKILL_RECIPES: Record<string, readonly [SkillRecipe, SkillRecipe, SkillRecipe]> = {
+  divergence_demon: [
+    r('slash', 'calculus', 'M-42 32Q-14-44 37-35Q9-28-3-7L-24 36ZM-16 29C8 40-2-37 23-31M-36 2H35', '#fff1cf', '#f97316'),
+    r('fall', 'meteor', 'M-36 34Q-50 8-17-13L19-41 12-9 39-26 25 16Q0 47-36 34ZM-12 7 7-13M4 24 25 3', '#fff7d6', '#ea580c'),
+    r('field', 'calculus', 'M-42 34Q-11 28-5-36M5 36Q11-29 42-35M-45 36H45M0-44V44M-31-7-23-21-16-7M19 13 27-1 35 13', '#ffedd5', '#ef4444'),
+  ],
+  manifold_demon: [
+    r('slash', 'knot', 'M-39 14C-48-16-9-30 7-3S47 24 39-14S5-24-7 3S-31 37-39 14ZM-27 14Q0-15 27-14', '#ccfbf1', '#0d9488'),
+    r('orbit', 'knot', 'M-34 0C-34-35 8-35 8 0S42 35 34 0S-8-35-8 0S-42 35-34 0ZM-17-36V36M17-36V36', '#a7f3d0', '#115e59'),
+    r('field', 'rift', 'M-39-30H9V17H-29V-15H25V31H-9M-39 30H-9V-17H29V15H-25V-31H9', '#e0f2fe', '#0f766e'),
+  ],
+  nullity_demon: [
+    r('rush', 'matrix', 'M-43-9H8V-24L42 0 8 24V9H-43ZM-28-30H-38V30H-28M29-30H39V30H29', '#e0f2fe', '#0284c7'),
+    r('field', 'matrix', 'M-38-36H-29V36H-38M38-36H29V36H38M-21-22H21M-21 0H21M-21 22H21M-8-27V27M8-27V27', '#bae6fd', '#0369a1'),
+    r('beam', 'rift', 'M-40-36H-25V36H-40M40-36H25V36H40M-17-30 10-10-8 6 18 32M-41 0H-23M23 0H41', '#f0f9ff', '#075985'),
+  ],
   limit_knight: [
     r('slash', 'calculus', 'M-48 28Q-15-50 44-34Q7-4-48 28ZM-24 32Q-7 24-4 0T20-30M-36 8 34 8', '#ffffff', '#facc15'),
     r('fall', 'sword', 'M0-44 8-22 5 20 0 34-5 20-8-22ZM-17 12H17M0 34V44', '#e0f2fe', '#fbbf24'),

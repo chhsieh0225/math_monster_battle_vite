@@ -169,7 +169,6 @@ function createValidPublicApi() {
       timerSubscribe: noopUnsub,
       getTimerLeft: noopNum,
       getPow: noopNum,
-      dualEff: () => 1,
       sfx: {
         sfxMuted: false,
         bgmMuted: false,

@@ -12,6 +12,7 @@ import {
   slimeRedSVG, slimeBlueSVG, slimeYellowSVG, slimeDarkSVG, slimeSteelSVG,
   candyKnightSVG, candyMonsterSVG, colorfulButterflySVG,
   limitKnightSVG, topologyKnightSVG, algebraKnightSVG, blueButterflySVG,
+  divergenceDemonSVG, manifoldDemonSVG, nullityDemonSVG,
 } from './sprites.ts';
 import type {
   HydratedMonster,
@@ -53,6 +54,9 @@ export const SPRITE_MAP: Record<string, SpriteFn> = {
   candyMonsterSVG,
   colorfulButterflySVG,
   limitKnightSVG,
+  divergenceDemonSVG,
+  manifoldDemonSVG,
+  nullityDemonSVG,
   topologyKnightSVG,
   algebraKnightSVG,
   blueButterflySVG,

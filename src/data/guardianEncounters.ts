@@ -5,11 +5,36 @@ const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '
 type GuardianEncounter = {
   background: string;
   habitat: string;
-  region: 'light' | 'steel' | 'water';
+  region: 'light' | 'steel' | 'water' | 'fire' | 'dark';
+  counterpart?: string;
   skills: readonly { name: string; nameEn: string; type: MonsterType }[];
 };
 
 export const GUARDIAN_ENCOUNTERS = {
+  divergence_demon: {
+    background: 'divergence-furnace', habitat: '發散熔爐', region: 'fire', counterpart: 'limit_knight',
+    skills: [
+      { name: '微分逆刃', nameEn: 'Derivative Reaper', type: 'fire' },
+      { name: '發散星雨', nameEn: 'Divergent Starfall', type: 'fire' },
+      { name: '無界爆破', nameEn: 'Unbounded Eruption', type: 'fire' },
+    ],
+  },
+  manifold_demon: {
+    background: 'mobius-cloister', habitat: '莫比烏斯迴廊', region: 'dark', counterpart: 'topology_knight',
+    skills: [
+      { name: '莫比烏斯逆斬', nameEn: 'Mobius Reversal', type: 'dark' },
+      { name: '環結禁錮', nameEn: 'Knot Prison', type: 'dark' },
+      { name: '折界迴廊', nameEn: 'Foldspace Labyrinth', type: 'dark' },
+    ],
+  },
+  nullity_demon: {
+    background: 'nullspace-court', habitat: '零空間王庭', region: 'dark', counterpart: 'algebra_knight',
+    skills: [
+      { name: '逆矩陣穿刺', nameEn: 'Inverse Matrix Thrust', type: 'dark' },
+      { name: '降秩封陣', nameEn: 'Rank Collapse', type: 'dark' },
+      { name: '零空間裂斬', nameEn: 'Nullspace Cleave', type: 'dark' },
+    ],
+  },
   limit_knight: {
     background: 'limit-sanctum', habitat: '雲上積分聖壇', region: 'light',
     skills: [

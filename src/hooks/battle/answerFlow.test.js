@@ -51,6 +51,17 @@ test('buildAnswerContext resolves move/correctness and coop sub attacker', () =>
   assert.equal(out?.move?.name, 'Flame Bite');
 });
 
+test('co-op roles follow physical slots even when both partners picked the same character', () => {
+  const actor = { id: 'water', moves: [{ name: 'Splash' }] };
+  for (const [coopActiveSlot, pHpSub, expected] of [['main', 20, false], ['sub', 20, true], ['sub', 0, false]]) {
+    const context = buildAnswerContext({
+      state: { battleMode: 'coop', allySub: actor, coopActiveSlot, pHpSub, selIdx: 0, q: { answer: 4 } },
+      choice: 4, getActingStarter: () => actor,
+    });
+    assert.equal(context.isCoopSubActive, expected);
+  }
+});
+
 test('buildAnswerContext returns null when selected move is missing', () => {
   const out = buildAnswerContext({
     state: {

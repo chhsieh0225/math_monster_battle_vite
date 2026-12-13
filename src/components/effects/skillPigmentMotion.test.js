@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOREOGRAPHED_SKILL_IDS, getSkillChoreography, getMetalFinish, METAL_SKILL_IDS } from './skillChoreography.ts';
+import { CHOREOGRAPHED_SKILL_IDS, getSkillChoreography, getChoreographyCadence, getMetalFinish, METAL_SKILL_IDS } from './skillChoreography.ts';
 import { ENEMY_SKILLS } from '../../data/enemySkills.ts';
 import { GUARDIAN_ENCOUNTERS } from '../../data/guardianEncounters.ts';
 import { SKILL_RECIPE_IDS } from './skillRecipes.ts';
 import { getSignatureArt } from './signatureSkillArt.ts';
 import { drawChoreographedSkill } from './skillPigmentMotion.ts';
-import { advanceBattleEffectClock, getBattleTidalLayout, getPaintedFrame, getTidalLayout } from './skillEffectModel.ts';
+import { advanceBattleEffectClock, getBattleTidalLayout, getPaintedFrame, getSkillBeat, getTidalLayout } from './skillEffectModel.ts';
 import { getPlayerSkillMotion, getSignatureCastAnimation } from '../../utils/effectTiming.ts';
 import { resolveBattleSpriteClip } from '../screens/battle/battleSpriteMotion.ts';
 import { resolveBattleSpriteAnimations } from '../../utils/battleAnimations.ts';
@@ -22,8 +22,143 @@ const render = (c, layout) => {
   return calls;
 };
 
+test('the dark king has four exclusive black-fire/thunder recipes without recoloring other enemies', () => {
+  assert.deepEqual(CHOREOGRAPHED_SKILL_IDS.filter(id => getSkillChoreography(id).pigment === 'umbral'),
+    ['boss:0', 'boss:1', 'boss:2', 'boss:3']);
+  assert.deepEqual([0, 1, 2, 3].map(i => getSkillChoreography(`boss:${i}`).action),
+    ['claws', 'vortex', 'breath', 'thunder']);
+  assert.equal(getSkillChoreography('electric:2').pigment, 'lightning');
+  assert.equal(getSkillChoreography('boss_crazy_dragon:2').pigment, 'ember');
+});
+
+test('dark claws and judgment have separate contact beats, with a bright final bolt', () => {
+  const layout = getTidalLayout(390, 430, true);
+  const ruptures = (id, age) => render(clock(id, age), layout).filter(([tile]) => tile === 6);
+  assert.equal(ruptures('boss:0', 63).length, 1);
+  assert.equal(ruptures('boss:0', 64).length, 2);
+  assert.equal(ruptures('boss:0', 128).length, 3);
+  assert.equal(ruptures('boss:3', 77).length, 1);
+  assert.equal(ruptures('boss:3', 78).length, 2);
+  const last = ruptures('boss:3', 312);
+  assert.ok(last.some(call => call[6] > .9));
+  assert.ok(last.every(call => call[1] !== ruptures('boss:3', 0)[0][1]), 'old strikes do not pile up');
+  assert.equal(ruptures('boss:3', 499).length, 0);
+});
+
+test('dark breath follows the actual diagonal caster and withdraws instead of lingering as a beam', () => {
+  for (const reversed of [false, true]) {
+    const base = getTidalLayout(390, 430, reversed);
+    const source = { ...base.source, cy: 130, size: 130,
+      emission: { cx: base.source.cx + (reversed ? -1 : 1) * 30, cy: 160 } };
+    const target = { ...base.target, cy: 310, size: 110 };
+    const layout = getBattleTidalLayout(source, target, base);
+    const sx = source.emission.cx, sy = source.emission.cy;
+    const angle = Math.atan2(target.cy - sy, target.cx - sx);
+    const forms = age => render(clock('boss:2', age, null), layout).filter(([tile]) => tile < 4);
+    for (const call of [...forms(100), ...forms(300)]) {
+      assert.equal(call[5], angle);
+      assert.ok((call[1] - sx) * layout.direction > 0);
+      assert.ok((target.cx - call[1]) * layout.direction > 0);
+    }
+    assert.ok(Math.abs(forms(300)[0][1] - sx) > Math.abs(forms(100)[0][1] - sx));
+    assert.ok(!render(clock('boss:2', 450), layout).some(([tile]) => tile < 4), 'late recovery retains mist/embers only');
+  }
+});
+
+test('dark king mist/reflections remain low and the dense timeline fits the existing 48-sprite pool', () => {
+  for (const id of ['boss:0', 'boss:1', 'boss:2', 'boss:3']) {
+    for (const reversed of [false, true]) for (const [w, h] of [[320, 200], [390, 464], [1280, 700]]) {
+      const base = getTidalLayout(w, h, reversed);
+      const layout = getBattleTidalLayout({ ...base.source, cy: h * .3 }, { ...base.target, cy: h * .67 }, base);
+      for (const lvl of [1, 3, 5]) for (let age = 0; age < 500; age += 4) {
+        const calls = render(clock(id, age, 'hit', lvl), layout);
+        assert.ok(calls.length <= 48, `${id}/${age}: ${calls.length}`);
+        for (const [tile, x, y, width, height, , alpha] of calls) {
+          assert.ok([x, y, width, height, alpha].every(Number.isFinite));
+          if (tile === 7) {
+            assert.ok(y - height / 2 >= layout.target.cy - .001, `${id}: mist stays below face`);
+            assert.ok(x - width / 2 >= 0 && x + width / 2 <= w + .001);
+            assert.ok(y + height / 2 <= h);
+          }
+          if (tile === 5 && height < width * .3) {
+            assert.ok(x - width / 2 >= 0 && x + width / 2 <= w);
+            assert.ok(y + height / 2 <= h);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('follow-up beats need real contact, retain late brightness and stop before battle cleanup', () => {
+  const frame = (age, outcome = 'hit') => getPaintedFrame(clock('limit_knight:1', age, outcome));
+  const held = getSkillBeat(frame(1200, null), 86);
+  assert.equal(held.landed, false, 'an overdue animation cannot invent a gameplay hit');
+  assert.ok(held.progress < 1);
+  assert.equal(getSkillBeat(frame(0), 86).landed, false);
+  assert.equal(getSkillBeat(frame(86), 86).landed, true);
+  assert.equal(getSkillBeat(frame(344), 344).alpha, 1, 'the last sword gets a fresh local highlight');
+  assert.equal(getSkillBeat(frame(344), 0).visible, false, 'spent swords must not accumulate');
+  for (const outcome of ['miss', 'blocked']) assert.equal(getSkillBeat(frame(100, outcome), 86).visible, false);
+  assert.equal(getSkillBeat(frame(500), 344).visible, false);
+});
+
+test('sword, feather, lunar and stone rain land on separate beats in both directions', () => {
+  for (const id of ['limit_knight:1', 'boss_crazy_dragon:3', 'blue_butterfly:2', 'monster:golumn_crash']) {
+    const cadence = getChoreographyCadence(getSkillChoreography(id), 3);
+    for (const reversed of [false, true]) {
+      const layout = getTidalLayout(390, 430, reversed);
+      const impacts = age => render(clock(id, age), layout).filter(c => c[0] === 6 && !c[8] && c[6] > .002);
+      assert.equal(impacts(0).length, 1, id);
+      assert.equal(impacts(85).length, 1, id);
+      assert.equal(impacts(86).length, 2, id);
+      const last = (cadence.count - 1) * cadence.gap;
+      const latest = impacts(last);
+      assert.ok(latest.some(c => c[6] >= .7), `${id}: last landing still shines`);
+      assert.ok(latest.every(c => c[1] !== impacts(0)[0][1]), `${id}: first sword already gone`);
+    }
+  }
+});
+
+test('differential cuts alternate on deliberate beats without changing a basic single cut', () => {
+  const layout = getTidalLayout(390, 430);
+  const cuts = (id, age) => render(clock(id, age), layout).filter(c => c[0] < 4);
+  assert.equal(cuts('limit_knight:0', 107).length, 2);
+  assert.equal(cuts('limit_knight:0', 108).length, 4);
+  const atSecond = cuts('limit_knight:0', 108);
+  assert.notEqual(atSecond[0][5], atSecond[2][5]);
+  assert.equal(cuts('boss_sword_god:0', 108).length, 2, 'single sword cut stays single');
+  assert.equal(getChoreographyCadence(getSkillChoreography('fire:3'), 3), null, 'preserve existing meteor timing');
+  assert.equal(getChoreographyCadence(getSkillChoreography('electric:3'), 3), null, 'preserve lightning identity');
+});
+
+test('planted blades, barriers and eruptions emerge successively instead of appearing as a wall', () => {
+  const layout = getTidalLayout(320, 290, true);
+  for (const [id, gap] of [['wolf:3', 52], ['algebra_knight:1', 62], ['divergence_demon:2', 68]]) {
+    const forms = age => render(clock(id, age), layout).filter(c => c[0] < 4);
+    assert.equal(forms(0).length, 2, id);
+    assert.equal(forms(gap - 1).length, 2, id);
+    assert.equal(forms(gap).length, 4, id);
+    assert.ok(forms(gap)[0][4] > forms(0)[0][4], 'first form rises before second emerges');
+  }
+});
+
+test('dense cadence frames and diagonal co-op layouts never overflow the fixed pool', () => {
+  for (const id of CHOREOGRAPHED_SKILL_IDS.filter(id => getChoreographyCadence(getSkillChoreography(id), 3))) {
+    for (const reversed of [false, true]) {
+      const base = getTidalLayout(320, 260, reversed);
+      const layout = getBattleTidalLayout({ ...base.source, cy: 80, size: 84 }, { ...base.target, cy: 180, size: 124 }, base);
+      for (let age = 0; age < 500; age += 4) {
+        const calls = render(clock(id, age), layout);
+        assert.ok(calls.length <= 48, `${id}/${age}: ${calls.length}`);
+        assert.ok(calls.every(c => c.slice(1, 8).every(Number.isFinite)), id);
+      }
+    }
+  }
+});
+
 test('the full catalog has exactly one authored presentation, without silently falling through to generic motion', () => {
-  assert.equal(CHOREOGRAPHED_SKILL_IDS.length, 95);
+  assert.equal(CHOREOGRAPHED_SKILL_IDS.length, 104);
   for (const id of SKILL_RECIPE_IDS) {
     assert.equal(Number(Boolean(getSkillChoreography(id))) + Number(Boolean(getSignatureArt(id))) + Number(id === 'water:2'), 1, id);
   }
@@ -36,9 +171,10 @@ test('metal finish covers steel families and physical divine blades without reco
     ...[0, 1, 2, 3].map(i => `wolf:${i}`),
     ...['slime_steel', 'dragon'].flatMap(id => ENEMY_SKILLS[id].map(skill => skill.skillId)),
     ...GUARDIAN_ENCOUNTERS.topology_knight.skills.map((_, i) => `topology_knight:${i}`),
+    'nullity_demon:0',
   ];
-  assert.equal(steel.length, 11);
-  const gilded = ['boss_sword_god:0', 'boss_sword_god:1', 'boss_sword_god:3'];
+  assert.equal(steel.length, 12);
+  const gilded = ['boss_sword_god:0', 'boss_sword_god:1', 'boss_sword_god:3', 'manifold_demon:0'];
   assert.deepEqual(new Set(METAL_SKILL_IDS), new Set([...steel, ...gilded]));
   for (const id of [...steel, ...gilded]) {
     const finish = steel.includes(id) ? 'steel' : 'gilded';
@@ -53,6 +189,41 @@ test('metal finish covers steel families and physical divine blades without reco
     assert.equal(getSkillChoreography(id)?.finish, undefined, id);
   }
   for (const id of [undefined, 'constructor', '__proto__']) assert.equal(getMetalFinish(id), undefined);
+});
+
+test('only the eighteen knight and demon skills receive family-specific radiance', () => {
+  const families = { divergence_demon: 'cinder', manifold_demon: 'fold', nullity_demon: 'null',
+    limit_knight: 'integral', topology_knight: 'orbit', algebra_knight: 'axiom' };
+  const radiant = CHOREOGRAPHED_SKILL_IDS.filter(id => getSkillChoreography(id).radiance);
+  assert.equal(radiant.length, 18);
+  for (const [family, radiance] of Object.entries(families)) for (const slot of [0, 1, 2]) {
+    assert.equal(getSkillChoreography(`${family}:${slot}`).radiance, radiance);
+  }
+});
+
+test('guardian glow stays local, follows the physical caster and scales without extra contexts or atlas tiles', () => {
+  const ids = CHOREOGRAPHED_SKILL_IDS.filter(id => getSkillChoreography(id).radiance);
+  const lights = (id, age, layout, outcome = 'hit', level = 5) => render(clock(id, age, outcome, level), layout)
+    .filter(call => call[8] === true && call[6] > .002);
+  for (const id of ids) for (const reverse of [false, true]) for (const [w, h] of [[320, 200], [390, 464], [1280, 700]]) {
+    const base = getTidalLayout(w, h, reverse);
+    const layout = getBattleTidalLayout({ ...base.source, cy: h * .35 }, { ...base.target, cy: h * .7 }, base);
+    for (const age of [40, 120, 240, 399]) for (const outcome of [null, 'hit']) {
+      const calls = lights(id, age, layout, outcome);
+      assert.ok(calls.length > 0, id);
+      for (const [tile, x, y, width, height] of calls) {
+        assert.ok(tile >= 0 && tile < 8);
+        assert.ok(width <= w * .5 && height <= h * .25, 'no screen-wide wash');
+        assert.ok(x - width / 2 >= 0 && x + width / 2 <= w);
+        assert.ok(y - height / 2 >= 0 && y + height / 2 <= h);
+      }
+    }
+    const charge = lights(id, 120, layout, null)[0];
+    assert.ok(Math.abs(charge[1] - layout.source.cx) < layout.source.size * .3);
+    assert.ok(lights(id, 120, layout, null, 5).length > lights(id, 120, layout, null, 1).length);
+    for (const outcome of ['miss', 'blocked']) assert.deepEqual(lights(id, 120, layout, outcome), []);
+    assert.deepEqual(lights(id, 500, layout), []);
+  }
 });
 
 test('steel orbit uses three centered rings and titanium claws extend beyond the target silhouette', () => {
@@ -72,6 +243,36 @@ test('steel orbit uses three centered rings and titanium claws extend beyond the
     const blades = render(clock('boss_sword_god:1', 120), layout).filter(([tile]) => tile < 4);
     assert.equal(blades.length, 12, 'six orbiting blades at the highest mastery tier');
     assert.ok(blades.some(([, x]) => Math.abs(x - layout.target.cx) > layout.target.size * .3));
+  }
+});
+
+test('knight mist stays below the face and named light particles follow different mathematical paths', () => {
+  const layout = getTidalLayout(390, 464, true);
+  const paths = [];
+  for (const family of ['limit_knight', 'topology_knight', 'algebra_knight']) {
+    for (const slot of [0, 1, 2]) {
+      const id = `${family}:${slot}`;
+      const calls = render(clock(id, 120), layout);
+      const mist = calls.filter(call => call[0] === 5 && call[8]);
+      assert.equal(mist.length, 3, id);
+      assert.ok(mist.every(([, , y, , h]) => y - h / 2 > layout.target.cy), id);
+      const particles = calls.filter(call => call[0] === 4 && call[8]);
+      assert.equal(particles.length, 5, id);
+      paths.push(JSON.stringify(particles.map(([, x, y]) => [x, y])));
+      for (let age = 0; age <= 500; age += 5) {
+        assert.ok(render(clock(id, age), layout).length <= 48, `${id}/${age}`);
+      }
+    }
+  }
+  assert.ok(new Set(paths).size >= 7, 'light choreography is move-specific, not just recolored');
+});
+
+test('limit halo uses centered open rings that grow with mastery instead of covering the actor with symbols', () => {
+  const layout = getTidalLayout(320, 260, true);
+  for (const [level, count] of [[1, 2], [3, 2], [5, 3]]) {
+    const rings = render(clock('limit_knight:2', 120, 'hit', level), layout).filter(([tile]) => tile < 4);
+    assert.equal(rings.length, count * 2);
+    assert.ok(rings.every(([, x]) => x === layout.target.cx));
   }
 });
 
@@ -194,7 +395,7 @@ test('new actor clips resolve on early, late and immediate clocks; every playabl
   for (const id of CHOREOGRAPHED_SKILL_IDS) for (const timing of ['early', 'late', 'immediate']) {
     assert.equal(resolveBattleSpriteClip(`${getSignatureCastAnimation(id, timing)} .5s ease`).clip, 'attack', id);
   }
-  for (const id of SKILL_RECIPE_IDS.filter((id) => !id.startsWith('monster:') && !id.includes('knight') && !id.startsWith('blue_') && id !== 'enemy:basic')) {
+  for (const id of SKILL_RECIPE_IDS.filter((id) => !id.startsWith('monster:') && !Object.hasOwn(GUARDIAN_ENCOUNTERS, id.split(':')[0]) && id !== 'enemy:basic')) {
     const motion = getPlayerSkillMotion(id);
     assert.ok(motion.releaseMs >= 0, id);
     assert.equal(motion.releaseMs + motion.flightMs, Math.round(motion.durationMs * .36), id);

@@ -23,7 +23,7 @@ const overlaps = (a, b) => a.left < b.right - 0.01 && a.right > b.left + 0.01
   && a.top < b.bottom - 0.01 && a.bottom > b.top + 0.01;
 
 test('wing knights request another 15% gain over the previous 1.15 scale, including reserve frames', () => {
-  for (const id of ['limit_knight', 'topology_knight', 'algebra_knight']) {
+  for (const id of ['limit_knight', 'topology_knight', 'algebra_knight', 'divergence_demon', 'manifold_demon', 'nullity_demon']) {
     for (const frameWidth of [60, 140, 220]) {
       assert.equal(getEnemyFrameRequest(id, frameWidth), frameWidth * 1.32);
       assert.ok(getEnemyFrameRequest(id, frameWidth) / (frameWidth * 1.15) > 1.14);
@@ -48,7 +48,7 @@ test('new monster requests account for body shape without changing older monster
 });
 
 test('larger wing knights still clear HUDs, companions and screen edges in phone and desktop lanes', () => {
-  for (const id of ['limit_knight', 'topology_knight', 'algebra_knight']) {
+  for (const id of ['limit_knight', 'topology_knight', 'algebra_knight', 'divergence_demon', 'manifold_demon', 'nullity_demon']) {
     for (const [width, rootHeight] of [[320, 568], [390, 844], [720, 844], [1280, 720]]) {
       for (const dual of [false, true]) {
         const arena = { width, rootHeight, height: rootHeight * BATTLE_ARENA_HEIGHT_SHARE,
@@ -1912,7 +1912,7 @@ test('new monster enlargement survives the complete phone and desktop formation 
 
 for (const [width, rootHeight] of [[320, 568], [390, 844], [430, 932], [768, 1024], [1280, 720], [667, 375]]) {
   test(`${width}x${rootHeight} boss/knight/frontier formations preserve actor and HUD clearance through phases and co-op swaps`, () => {
-    for (const enemyId of [...BOSS_IDS, 'limit_knight', 'topology_knight', 'algebra_knight', 'blue_butterfly', ...FRONTIER_IDS]) {
+    for (const enemyId of [...BOSS_IDS, 'divergence_demon', 'manifold_demon', 'nullity_demon', 'limit_knight', 'topology_knight', 'algebra_knight', 'blue_butterfly', ...FRONTIER_IDS]) {
       for (const starter of STARTERS) for (const stage of [0, 1, 2]) {
         for (const [dual, swap] of [[false, false], [true, false], [true, true]]) for (const phase2 of [false, true]) {
           const { formation, arena } = formationFixture({ width, rootHeight, starter, stage, enemyId, dual, swap, phase2 });

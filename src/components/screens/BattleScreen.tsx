@@ -36,6 +36,8 @@ import { BattleEnemyInfoPanel, BattlePlayerInfoPanel } from './battle/BattleInfo
 import { BattleStatusOverlay } from './battle/BattleStatusOverlay.tsx';
 import { BattleFxLayer } from './battle/BattleFxLayer.tsx';
 import { BattleArenaSprites } from './battle/BattleArenaSprites.tsx';
+import { getActorLights } from './battle/battleSpriteMotion.ts';
+import { getEffectLighting } from '../effects/skillEffectModel.ts';
 import { BattleSceneLayers } from './battle/BattleSceneLayers.tsx';
 import { BattleWeatherLayer } from './battle/BattleWeatherLayer.tsx';
 import { BossIntroOverlay } from './battle/BossIntroOverlay.tsx';
@@ -547,6 +549,15 @@ function BattleScreenComponent({
   const enemyLowHpFlag = Boolean(
     coreStatic && coreStatic.enemy.maxHp > 0 && S.eHp > 0 && S.eHp / coreStatic.enemy.maxHp < 0.25,
   );
+  const { phase, selIdx, pHp, burnStack, tideStack, staticStack, tactics, frozen, shattered, enemyExposed,
+    shadowShieldCD, bossCharging, chargeReady, atkEffect } = S;
+  const subActive = Boolean(coreStatic?.coopUsingSub);
+  const lights = useMemo(() => getActorLights({
+    battleMode, phase, selIdx, starter: stateStarter, allySub, enemy: stateEnemy, pHp, pHpSub, eHp,
+    burnStack, tideStack, staticStack, tactics, frozen, shattered, enemyExposed,
+    shadowShieldCD, bossCharging, chargeReady, atkEffect,
+  }, subActive), [battleMode, phase, selIdx, stateStarter, allySub, stateEnemy, pHp, pHpSub, eHp, burnStack, tideStack,
+    staticStack, tactics, frozen, shattered, enemyExposed, shadowShieldCD, bossCharging, chargeReady, atkEffect, subActive]);
   const memoSpriteAnims = useMemo(() => {
     if (!coreStatic) return null;
     return resolveBattleSpriteAnimations({
@@ -574,7 +585,6 @@ function BattleScreenComponent({
       layout: {
         compactDual,
         playerComp,
-        enemyComp,
         subComp,
       },
     } = coreStatic;
@@ -627,12 +637,6 @@ function BattleScreenComponent({
         "--battle-enemy-sub-scale": resolvedEnemySubScale.toFixed(3),
         "--enemy-sub-anim": memoSpriteAnims.enemySub,
       } as BattleCssVars,
-      enemyMainShadowStyle: {
-        "--enemy-shadow-right": `${arenaGeometry.width - safe.enemyMain.cx - safe.enemyMain.width * 0.28}px`,
-        "--enemy-shadow-top": `${safe.enemyMain.cy + safe.enemyMain.height / (enemyComp || 1) * 0.45}px`,
-        "--enemy-shadow-width": `${safe.enemyMain.width * 0.56}px`,
-        "--enemy-shadow-anim": memoSpriteAnims.enemyShadow,
-      } as BattleCssVars,
       playerMainSpriteStyle: {
         ...anchorStyle(safe.playerMain, memoLaneSnapshot.mainPlayerSize, coopUsingSub ? 4 : 6),
         "--player-main-filter": mainFilter,
@@ -655,13 +659,8 @@ function BattleScreenComponent({
           : ((subComp || 1) > 1.3 ? (compactDual ? ".82" : ".88") : ".88"),
         "--player-sub-anim": memoSpriteAnims.playerSub,
       } as BattleCssVars,
-      playerMainShadowStyle: {
-        "--player-shadow-left": `${safe.playerMain.cx - safe.playerMain.width * 0.25}px`,
-        "--player-shadow-bottom": `${arenaGeometry.height - safe.playerMain.cy - safe.playerMain.height / (playerComp || 1) * 0.45}px`,
-        "--player-shadow-width": `${safe.playerMain.width * 0.5}px`,
-      } as BattleCssVars,
     };
-  }, [coreStatic, memoSpriteAnims, memoLaneSnapshot, arenaGeometry.width, arenaGeometry.height]);
+  }, [coreStatic, memoSpriteAnims, memoLaneSnapshot]);
 
   // ─── Battle screen locals ───
   const coreRuntime = useMemo(() => buildBattleRuntimeCore({
@@ -865,10 +864,8 @@ function BattleScreenComponent({
   const {
     enemyMainSpriteStyle,
     enemySubSpriteStyle,
-    enemyMainShadowStyle,
     playerMainSpriteStyle,
     playerSubSpriteStyle,
-    playerMainShadowStyle,
     enemySubSize,
     lanePlayerMainScale,
     laneEnemyMainScale,
@@ -962,7 +959,7 @@ function BattleScreenComponent({
       />
 
       {/* ═══ Battle arena ═══ */}
-      <div className="battle-arena" ref={battleArenaRef} style={arenaScaleStyle}>
+      <div className="battle-arena" ref={battleArenaRef} style={arenaScaleStyle} data-lighting={getEffectLighting(sceneKey)}>
         <BattleSceneLayers
           showHeavyFx={showHeavyFx}
           bgStyle={sceneBgStyle}
@@ -1043,14 +1040,11 @@ function BattleScreenComponent({
           playerSubSpriteRef={playerSubSpriteRef}
           enemyMainSpriteStyle={enemyMainSpriteStyle}
           enemySubSpriteStyle={enemySubSpriteStyle}
-          enemyMainShadowStyle={enemyMainShadowStyle}
+          lights={lights}
           playerMainSpriteStyle={playerMainSpriteStyle}
           playerSubSpriteStyle={playerSubSpriteStyle}
-          playerMainShadowStyle={playerMainShadowStyle}
           enemyShatter={enemyShatter}
           enemyPersonalityPose={!S.eAnim && !S.gamePaused && !enemyDefeatedFlag ? getPersonalityCue(personalityContext) : null}
-          showEnemyShadow={!S.eAnim && !UX.lowPerfMode && !enemyDefeatedFlag}
-          showPlayerShadow={!S.pAnim && !UX.lowPerfMode}
         />
 
         {/* Player info */}
@@ -1152,6 +1146,7 @@ function BattleScreenComponent({
             reviewMessage={isAnswerReview ? S.bText : undefined}
             activeStarter={activeStarter}
             selectedMove={selectedMove}
+            skillId={getCharacterSkillId(activeStarter.id, S.selIdx ?? -1)}
             questionTypeLabel={questionTypeLabel}
             timedMode={S.timedMode}
             answered={S.answered}

@@ -1,3 +1,4 @@
+import { SkillInk } from '../ui/SkillInk.tsx';
 import { useMemo, useState } from 'react';
 
 import { MAX_MOVE_LVL, POWER_CAPS } from '../../data/constants.ts';
@@ -239,7 +240,7 @@ export default function HowToPlayScreen({ onBack }: HowToPlayScreenProps) {
             <ul className="howto-starter-move-list">
               {(selectedStarter.moves || []).map((move, idx) => (
                 <li key={`${selectedStarter.id}-move-${idx}`}>
-                  <b>{move.icon} {move.name}</b>
+                  <b><SkillInk id={`${selectedStarter.id}:${idx}`} fallback={move.icon} /> {move.name}</b>
                   {' '}
                   <span>{move.desc}</span>
                 </li>

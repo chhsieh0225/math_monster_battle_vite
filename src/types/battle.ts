@@ -7,7 +7,7 @@ import type {
   StarterId,
 } from './game';
 import type { EnemyPersonality, EnemyBehaviorState } from '../data/enemyPersonalities';
-import type { TacticState } from '../utils/combatTactics';
+import type { ResponseKind, TacticState } from '../utils/combatTactics';
 import type { LearningQuestionMeta } from '../utils/learningProgress';
 import type { AttackImpactEvent } from '../utils/effectTiming';
 import type { ExpeditionRun } from '../utils/expeditionRun';
@@ -176,6 +176,14 @@ export type ParticleVm = {
   y: number;
 };
 
+/** Contact-only cues. Casts, misses, assists and PvP never infer these from skill IDs. */
+export type TacticalImpact = {
+  source?: 'mend' | 'purify' | 'focus' | 'seal' | 'stance' | 'tide' | 'aegis' | 'riposte';
+  target?: 'detonate' | 'overload' | 'arc' | 'harvest' | 'shed' | 'shatter' | 'freeze' | 'pierce' | 'radiance' | 'surge' | 'opening';
+  response?: ResponseKind;
+  counter?: 'water' | 'steel';
+};
+
 export type AttackEffectVm = {
   type: string;
   idx: number;
@@ -187,6 +195,7 @@ export type AttackEffectVm = {
   skillId?: string;
   flightMs?: number;
   impact?: AttackImpactEvent;
+  tactical?: TacticalImpact;
 };
 
 export type EffectMsgVm = {

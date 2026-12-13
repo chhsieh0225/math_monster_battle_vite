@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { SkillMotif, SkillRecipe } from './skillRecipes.ts';
+import { SKILL_CELL, SKILL_COLUMNS, SKILL_ROWS, SKILL_SHEET, skillCell, useSkillSheet } from './skillArtwork.ts';
 
 type Props = {
+  skillId?: string;
   recipe: SkillRecipe;
   hit: boolean;
   tier: number;
@@ -44,14 +46,24 @@ function Shape({ motif, uid, mark }: { motif: SkillMotif; uid: string; mark: str
   return <path className="sc-solid" d={FORMS[motif] || mark} fill={`url(#${uid}-body)`} />;
 }
 
-export function SkillChoreography({ recipe, hit, tier, idx, lowPerf, uid, radius, source, target }: Props) {
+export function SkillChoreography({ recipe, skillId, hit, tier, idx, lowPerf, uid, radius, source, target }: Props) {
   const { motion, motif, mark } = recipe;
   const dx = target.cx - source.cx, dy = target.cy - source.cy;
   const angle = Math.atan2(dy, dx) * 180 / Math.PI;
   const distance = Math.max(1, Math.hypot(dx, dy));
   const scale = radius / 62;
   const detail = lowPerf ? 0 : tier - 1;
-  const shape = <Shape motif={motif} uid={uid} mark={mark} />;
+  const sheet = useSkillSheet();
+  const cell = skillCell(skillId);
+  // The SVG fallback crops one image, without a new renderer or a bitmap per particle.
+  const turn = cell === 0 || cell === 12 || cell === 30 || cell === 55 ? -135 : 45;
+  const shape = !sheet || cell === undefined ? <Shape motif={motif} uid={uid} mark={mark} />
+    : <g transform={`rotate(${turn})`}>
+      <svg x="-38" y="-38" width="76" height="76" overflow="hidden"
+        viewBox={`${cell % SKILL_COLUMNS * SKILL_CELL} ${Math.floor(cell / SKILL_COLUMNS) * SKILL_CELL} ${SKILL_CELL} ${SKILL_CELL}`}>
+        <image href={SKILL_SHEET} width={SKILL_COLUMNS * SKILL_CELL} height={SKILL_ROWS * SKILL_CELL} />
+      </svg>
+    </g>;
   const atTarget = (children: ReactNode) => <g transform={`translate(${target.cx} ${target.cy}) scale(${scale})`}>{children}</g>;
   const alongRoute = (children: ReactNode) => <g transform={`translate(${source.cx} ${source.cy}) rotate(${angle})`}>{children}</g>;
   const rays = (count: number, form = shape) => Array.from({ length: count }, (_, i) => <g key={i} transform={`rotate(${i * 360 / count})`}>

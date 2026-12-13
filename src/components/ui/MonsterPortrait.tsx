@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import MonsterSprite from './MonsterSprite';
-import { fitSpriteAtlas, getSpriteAnimationAsset } from '../../data/spriteAnimationAssets.ts';
+import { getSpriteAnimationAsset } from '../../data/spriteAnimationAssets.ts';
 
 type MonsterPortraitProps = {
   /** Sprite profile key (e.g. 'bossHydraSVG'); with a registered atlas the battle art is shown. */
@@ -21,8 +21,9 @@ type MonsterPortraitProps = {
  */
 export default function MonsterPortrait({ profileKey, svgStr, size, style, ariaLabel, decorative = false }: MonsterPortraitProps) {
   const asset = getSpriteAnimationAsset(profileKey);
-  if (!asset) return <MonsterSprite svgStr={svgStr} size={size} style={style} ariaLabel={ariaLabel} decorative={decorative} />;
-  const frame = fitSpriteAtlas(asset.profile, asset.art);
+  const [failed, setFailed] = useState<string>();
+  if (!asset || failed === asset.portrait) return <MonsterSprite svgStr={svgStr} size={size} style={style} ariaLabel={ariaLabel} decorative={decorative} />;
+  const { frame } = asset;
   return (
     <div
       role={decorative ? undefined : 'img'}
@@ -32,16 +33,15 @@ export default function MonsterPortrait({ profileKey, svgStr, size, style, ariaL
       style={{ ...style, position: 'relative', display: 'block', width: size, height: (size * 100) / 120 }}
     >
       <span style={{ position: 'absolute', inset: 0, transform: asset.profile.flip ? 'scaleX(-1)' : undefined }}>
-        <span
+        <img key={asset.portrait} alt="" draggable={false} src={asset.portrait}
+          onError={() => setFailed(asset.portrait)}
           style={{
             position: 'absolute',
             left: `${(frame.x / 120) * 100}%`,
             top: `${frame.y}%`,
             width: `${(frame.width / 120) * 100}%`,
             height: `${frame.height}%`,
-            backgroundImage: `url("${asset.portrait}")`,
-            backgroundSize: '100% 100%',
-            backgroundRepeat: 'no-repeat',
+            maxWidth: 'none',
           }}
         />
       </span>

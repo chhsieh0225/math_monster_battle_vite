@@ -28,14 +28,201 @@
 .battle-art-atlas{
   position:absolute;inset:0;
   display:block;
-  background-size:400% 200%;
-  background-repeat:no-repeat;
-  background-position:0 0;
+  --cel-x:0;--cel-y:0;
   image-rendering:auto;
   contain:paint;
   animation-timing-function:steps(1,end);
   animation-fill-mode:both;
 }
+/* Only the drawing moves. Keep the mask fixed to the actor's one-cell viewport. */
+.battle-art-atlas>img{
+  display:block;width:400%;height:200%;max-width:none;max-height:none;
+  transform:translate(calc(var(--cel-x) * -25%),calc(var(--cel-y) * -50%));
+}
+.battle-art-atlas::after{
+  position:absolute;inset:0;background-image:var(--actor-sheet);
+  background-size:400% 200%;background-repeat:no-repeat;
+  background-position:calc(var(--cel-x) * 100% / 3) calc(var(--cel-y) * 100%);
+}
+.battle-sprite-anchor{--ink:#ffdf83}
+.battle-sprite-anchor :is([data-ink=fire],[data-ink=detonate],[data-ink=scorch]){--ink:#ff822e}
+.battle-sprite-anchor :is([data-ink=water],[data-ink=surge],[data-ink=tide]){--ink:#30c7ff}
+.battle-sprite-anchor :is([data-ink=grass],[data-ink=harvest],[data-ink=mend]){--ink:#96f377}
+.battle-sprite-anchor :is([data-ink=electric],[data-ink=arc],[data-ink=overload],[data-ink=focus]){--ink:#ffe13e}
+.battle-sprite-anchor :is([data-ink=ice],[data-ink=frozen],[data-ink=frost],[data-ink=freeze],[data-ink=shatter]){--ink:#73e5ff}
+.battle-sprite-anchor :is([data-ink=steel],[data-ink=stance],[data-ink=pierce],[data-ink=riposte]){--ink:#97ceff}
+.battle-sprite-anchor :is([data-ink=dark],[data-ink=charging],[data-ink=poison]){--ink:#cb9bff}
+.battle-sprite-anchor [data-ink=opening]{--ink:#ff9e4b}
+.battle-arena{--foot-dark:.72;--foot-light:.94}
+.battle-arena[data-lighting=sunlit]{--foot-dark:.85;--foot-light:1}
+.battle-arena[data-lighting=night]{--foot-dark:.54;--foot-light:.84}
+.battle-foot,.battle-root-braid{
+  position:absolute;display:block;pointer-events:none;
+  aspect-ratio:2;transform:translate(-50%,-88%);line-height:0;
+}
+.battle-foot::before,.battle-foot::after{
+  content:"";position:absolute;left:4%;width:92%;top:71%;height:34%;border-radius:50%;
+  background:radial-gradient(ellipse,#14101cf0 0%,#1612248a 36%,#100e2000 72%);
+  opacity:var(--foot-dark);transition:scale .18s,opacity .2s;
+}
+.battle-foot[data-hover]::before{scale:.7 .83;opacity:.36}
+.battle-foot[data-motion=attack]::before{scale:.75 .64;opacity:.44}
+.battle-foot[data-motion=hurt]::before,.battle-foot[data-motion=brace]::before{scale:1.12 .8}
+.battle-foot::after{
+  content:none;top:37%;height:76%;opacity:.42;
+  background:radial-gradient(ellipse,var(--ink) 1%,transparent 70%);
+}
+.battle-foot[data-ink]::after{content:""}
+.battle-foot[data-ready]::after{opacity:.65;scale:1 1.36}
+.battle-foot[data-full]::after{--ink:#ffcb57;opacity:.73}
+.battle-foot[data-opening]::after{
+  --ink:#ff9831;opacity:.95;
+  background:radial-gradient(ellipse,transparent 45%,#ffda8366 49%,#ff8b33ab 54%,transparent 67%);
+}
+.foot-rest,.foot-burst{
+  position:absolute;inset:0;background-size:300% 300%;background-repeat:no-repeat;
+  transform-origin:50% 88%;z-index:1;
+}
+.foot-rest{
+  opacity:var(--foot-light);scale:1 var(--depth);
+  transition:scale .34s,opacity .22s;animation:inkUnfurl .46s ease-out both;
+}
+.foot-rest[data-material=water]{animation:inkTide 2.6s ease-in-out infinite}
+.foot-rest[data-material=electric]{animation:inkSpark 1.67s ease-out infinite}
+.foot-rest[data-material=fire]{animation:inkHeat 1.25s ease-in-out infinite}
+.battle-foot[data-ready] .foot-rest:not([data-material=roots]){animation:inkGather 1.8s ease-in-out infinite}
+.battle-foot[data-ready] .foot-rest[data-material=grass]{animation:inkLeaves 2.6s ease-in-out infinite}
+.battle-foot[data-motion=attack] .foot-rest{opacity:.38}
+/* Cast from the leading paw, below the body layer and never over the face. */
+.foot-cast{
+  position:absolute;left:63%;bottom:11%;width:39%;aspect-ratio:1;
+  z-index:2;pointer-events:none;line-height:0;opacity:.92;
+}
+.foot-cast[data-side=enemy]{left:-2%;transform:scaleX(-1)}
+.foot-cast>.skill-ink{--ink-size:100%;transform-origin:40% 86%}
+@media(prefers-reduced-motion:no-preference){
+  .battle-root:not(.low-perf) .foot-cast>.skill-ink{animation:inkReady .54s ease-out both}
+  .battle-root:not(.low-perf) .foot-cast[data-release]>.skill-ink{animation:inkRelease .29s ease-out both}
+}
+@keyframes inkReady{
+  0%{transform:translate(-18%,16%) rotate(-24deg) scale(.28);opacity:0}
+  55%{transform:translate(3%,-6%) rotate(5deg) scale(1.08);opacity:1}
+  100%{transform:scale(.9);opacity:.81}
+}
+@keyframes inkRelease{
+  from{transform:scale(.8);opacity:.78}
+  to{transform:translate(26%,-31%) rotate(-12deg) scale(1.13);opacity:0}
+}
+.battle-foot[data-motion=attack]+.battle-root-braid{opacity:.48}
+/* The tall hooks stay behind the body. Only the low braid wraps over the ankles. */
+.battle-root-braid{z-index:7;transition:opacity .14s}
+.foot-rest[data-material=roots]{animation:inkRoot .54s cubic-bezier(.22,.7,.21,1) both}
+.foot-rest[data-front]{clip-path:polygon(0 73%,28% 67%,51% 81%,72% 72%,100% 70%,100% 100%,0 100%)}
+.battle-foot .foot-rest[data-material=roots]{clip-path:polygon(0 0,100% 0,100% 70%,72% 72%,51% 81%,28% 67%,0 73%)}
+.foot-burst{animation:inkBreak .47s cubic-bezier(.2,.6,.38,1) both}
+.foot-burst[data-beat=rebound]{animation-duration:.28s;animation-delay:.18s}
+.foot-burst:is([data-beat=harvest],[data-beat=shed],[data-beat=mend],[data-beat=purify],[data-beat=scorch]){animation-name:inkLift}
+.foot-burst:is([data-beat=riposte],[data-beat=aegis],[data-beat=tide]){animation-name:inkGuard}
+@keyframes inkGather{0%,100%{opacity:.64;transform:scale(.95,.94)}50%{opacity:1;transform:scale(1.03,1.13)}}
+@keyframes inkLeaves{0%,100%{opacity:.7;transform:translateY(-3%) rotate(-4deg)}50%{opacity:1;transform:translateY(-16%) rotate(4deg)}}
+@keyframes inkRoot{
+  from{opacity:0;transform:scale(.48,.06)}
+  36%{opacity:1;transform:scale(.88,.42) skewX(-6deg)}
+  76%{transform:scale(1.03,1.07) skewX(3deg)}
+  to{transform:scale(1)}
+}
+@keyframes inkTide{50%{transform:translate(-1%,-1%) scale(.96,1.09)}}
+@keyframes inkHeat{0%,100%{transform:scaleY(.94)}46%{transform:skewX(-4deg) scaleY(1.09)}77%{transform:skewX(3deg)}}
+@keyframes inkSpark{0%,68%,80%,100%{opacity:1}71%,88%{opacity:.53;transform:translateY(2px)}}
+@keyframes inkUnfurl{from{opacity:0;transform:scale(.64,.22)}70%{transform:scale(1.025,1.04)}}
+@keyframes inkBreak{
+  0%{opacity:0;transform:scale(.58,.38)}
+  27%{opacity:1;transform:scale(1,.94)}
+  100%{opacity:0;transform:translateY(-10px) scale(1.2,1.12)}
+}
+@keyframes inkGuard{
+  0%{opacity:0;transform:scale(1.22,1.08)}
+  19%{opacity:1;transform:scale(.96)}
+  51%{opacity:.84;transform:scale(1.05,1)}
+  100%{opacity:0;transform:scale(1.12,.92)}
+}
+@keyframes inkLift{
+  0%{opacity:0;transform:scale(.86,.18)}
+  32%{opacity:1;transform:scale(1.1,.9)}
+  100%{opacity:0;transform:translateY(-13px) scale(.85,1.12)}
+}
+@supports (mask-image:linear-gradient(black, transparent)){
+  /* Use the actual cel's alpha so light catches paws, not the transparent rectangle. */
+  .battle-art-sprite[data-bounce] .battle-art-atlas::after{
+    content:"";
+    mask-image:linear-gradient(transparent 61%,#0005 79%,#000 97%);
+    filter:brightness(1.42) saturate(.78) drop-shadow(0 2px 3px var(--ink));
+    opacity:.78;
+  }
+  .battle-art-sprite[data-glint] .battle-art-atlas::after{
+    content:"";
+    filter:brightness(2.1) saturate(.55) drop-shadow(0 0 2px var(--ink));
+    mask-image:linear-gradient(122deg,transparent 36%,#0006 42%,black 47%,#0004 54%,transparent 61%);
+    mask-size:260% 100%;
+    animation:inkGlint .36s ease-out both;
+  }
+  .battle-art-sprite[data-glint=rebound] .battle-art-atlas::after{animation-delay:.16s;animation-duration:.24s}
+  .battle-art-sprite[data-glint=hit] .battle-art-atlas::after{animation-duration:.22s;opacity:.7}
+}
+@keyframes inkGlint{from{mask-position:100% 0}to{mask-position:0 0}}
+.battle-art-sprite:is([data-focus],[data-stance]) .battle-art-facing{transition:translate .22s,scale .24s,rotate .24s}
+.battle-art-sprite[data-focus] .battle-art-facing{scale:1 .963;translate:0 1.4%;rotate:1.7deg}
+.battle-art-sprite[data-stance=stance][data-clip=idle] .battle-art-facing{scale:1 .94;translate:0 2.3%;rotate:-2deg}
+.battle-art-sprite[data-stance=seal][data-clip=idle] .battle-art-facing{translate:0 -1.8%;rotate:1deg}
+.battle-art-sprite[data-stance=frozen][data-clip=idle] .battle-art-body{animation-play-state:paused}
+.battle-art-sprite[data-stance=frozen] .battle-art-atlas{filter:saturate(.6) drop-shadow(1px 0 2px #93eeff)}
+/* Deflect first, then return with the original windup, slash and recovery drawings. */
+[data-clip=riposte] .battle-art-body{animation-name:bodyRiposte}
+[data-clip=riposte] .battle-art-atlas{animation-name:artRiposte}
+[data-clip=rebound] .battle-art-body{animation-name:bodyRebound}
+[data-clip=rebound] .battle-art-atlas{animation-name:artRebound}
+@keyframes artRiposte{
+  0%{--cel-x:2;--cel-y:1}
+  14%{--cel-x:2;--cel-y:0}
+  34%{--cel-x:3;--cel-y:0}
+  60%{--cel-x:0;--cel-y:1}
+  78%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
+}
+@keyframes artRebound{
+  0%{--cel-x:0;--cel-y:1}
+  38%{--cel-x:2;--cel-y:1}
+  60%{--cel-x:3;--cel-y:1}
+  82%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
+}
+@keyframes bodyRiposte{
+  0%,100%{transform:scale(1)}18%{transform:scale(.97,.91) rotate(-3deg)}
+  40%{transform:scale(.98,1) rotate(3deg)}66%{transform:scale(1,.96)}
+}
+@keyframes bodyRebound{
+  0%,34%,100%{transform:scale(1)}52%{transform:scale(.94,.98) rotate(-3deg)}72%{transform:scale(.98,.94)}
+}
+@keyframes playerWard{
+  0%,100%{transform:var(--battle-sprite-base-transform)}
+  18%{transform:translate(-3px,2px) var(--battle-sprite-base-transform) scaleY(.96)}
+  44%{transform:translateX(2px) var(--battle-sprite-base-transform)}
+}
+@keyframes playerRiposte{
+  0%,100%{transform:var(--battle-sprite-base-transform)}
+  18%{transform:translate(-4px,2px) var(--battle-sprite-base-transform)}
+  40%{transform:translate(calc(var(--battle-lunge-x) * .24),calc(var(--battle-lunge-y) * .22)) var(--battle-sprite-base-transform)}
+  62%{transform:translateX(4px) var(--battle-sprite-base-transform)}
+}
+@keyframes enemyRebound{
+  0%,36%,100%{transform:var(--battle-sprite-base-transform)}
+  51%{transform:translate(6px,-3px) var(--battle-sprite-base-transform) rotate(-3deg)}
+  71%{transform:translate(-2px,1px) var(--battle-sprite-base-transform)}
+}
+.battle-root.low-perf :is(.foot-rest,.foot-burst){animation:none!important;transition:none}
+.battle-root[data-paused=true] :is(.foot-rest,.foot-burst),
+.battle-root[data-paused=true] .battle-art-atlas::after{animation-play-state:paused!important}
+.battle-root.low-perf .battle-art-atlas::after,.battle-root.low-perf .battle-foot::after{content:none}
 /* Keep all local deformation inside the registered silhouette envelope. */
 [data-clip=idle] .battle-art-body{animation-name:battleBodyBreath;animation-iteration-count:infinite}
 [data-clip=idle][data-body-motion=hover] .battle-art-body{animation-name:battleBodyHover}
@@ -80,34 +267,34 @@
 }
 /* A short expressive beat, not a dissolve between mismatched silhouettes. */
 @keyframes battleArtExpression{
-  0%,46%,56%,100%{background-position:0 0}
-  48%,54%{background-position:33.333333% 0}
+  0%,46%,56%,100%{--cel-x:0;--cel-y:0}
+  48%,54%{--cel-x:1;--cel-y:0}
 }
 /* The outer physical slot still owns travel and impact; drawings share its clock. */
 [data-clip=attack] .battle-art-atlas{animation-name:battleArtAttack}
 [data-clip=hurt] .battle-art-atlas{animation-name:battleArtHurt}
 [data-clip=brace] .battle-art-atlas{animation-name:battleArtBrace}
-[data-clip=charge] .battle-art-atlas{background-position:66.666667% 0}
-[data-clip=defeat] .battle-art-atlas{background-position:100% 100%}
+[data-clip=charge] .battle-art-atlas{--cel-x:2;--cel-y:0}
+[data-clip=defeat] .battle-art-atlas{--cel-x:3;--cel-y:1}
 @keyframes battleArtAttack{
-  0%{background-position:0 0}
-  6%{background-position:33.333333% 0}
-  14%{background-position:66.666667% 0}
-  36%{background-position:100% 0}
-  60%{background-position:0 100%}
-  78%{background-position:33.333333% 100%}
-  96%,100%{background-position:0 0}
+  0%{--cel-x:0;--cel-y:0}
+  6%{--cel-x:1;--cel-y:0}
+  14%{--cel-x:2;--cel-y:0}
+  36%{--cel-x:3;--cel-y:0}
+  60%{--cel-x:0;--cel-y:1}
+  78%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
 }
 @keyframes battleArtHurt{
-  0%{background-position:66.666667% 100%}
-  42%{background-position:100% 100%}
-  74%{background-position:33.333333% 100%}
-  96%,100%{background-position:0 0}
+  0%{--cel-x:2;--cel-y:1}
+  42%{--cel-x:3;--cel-y:1}
+  74%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
 }
 @keyframes battleArtBrace{
-  0%{background-position:100% 100%}
-  70%{background-position:33.333333% 100%}
-  96%,100%{background-position:0 0}
+  0%{--cel-x:3;--cel-y:1}
+  70%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
 }
 .battle-impact-freeze .battle-art-atlas,
 .battle-impact-freeze .battle-art-body{animation-play-state:paused!important}
@@ -138,16 +325,16 @@
 [data-cast$=Follow] .battle-art-atlas{animation-name:battleArtFollowThrough}
 [data-cast$=Follow] .battle-art-body{animation-name:battleBodyFollowThrough}
 /* CSS may start one paint after the battle timer. Freeze the strike, not its prior pose. */
-.battle-impact-freeze [data-cast] .battle-art-atlas{background-position:100% 0!important}
+.battle-impact-freeze [data-cast] .battle-art-atlas{--cel-x:3!important;--cel-y:0!important}
 /* Ready the contact drawing slightly before the 36% body beat, covering CSS startup latency. */
 @keyframes battleArtCastEarly{
-  0%{background-position:0 0}
-  6%{background-position:33.333333% 0}
-  14%{background-position:66.666667% 0}
-  30%{background-position:100% 0}
-  60%{background-position:0 100%}
-  78%{background-position:33.333333% 100%}
-  96%,100%{background-position:0 0}
+  0%{--cel-x:0;--cel-y:0}
+  6%{--cel-x:1;--cel-y:0}
+  14%{--cel-x:2;--cel-y:0}
+  30%{--cel-x:3;--cel-y:0}
+  60%{--cel-x:0;--cel-y:1}
+  78%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
 }
 @keyframes battleBodyEruption{
   0%,100%{transform:scale(1)}
@@ -177,16 +364,16 @@
   100%{transform:scale(1)}
 }
 @keyframes battleArtCastLate{
-  0%{background-position:0 0}
-  9%{background-position:33.333333% 0}
-  24%{background-position:66.666667% 0}
-  92%,100%{background-position:100% 0}
+  0%{--cel-x:0;--cel-y:0}
+  9%{--cel-x:1;--cel-y:0}
+  24%{--cel-x:2;--cel-y:0}
+  92%,100%{--cel-x:3;--cel-y:0}
 }
 @keyframes battleArtFollowThrough{
-  0%{background-position:100% 0}
-  32%{background-position:0 100%}
-  66%{background-position:33.333333% 100%}
-  96%,100%{background-position:0 0}
+  0%{--cel-x:3;--cel-y:0}
+  32%{--cel-x:0;--cel-y:1}
+  66%{--cel-x:1;--cel-y:1}
+  96%,100%{--cel-x:0;--cel-y:0}
 }
 @keyframes battleBodyFollowThrough{
   0%{transform:scale(.97,1) rotate(2deg)}
@@ -287,9 +474,15 @@
   100%{transform:var(--battle-sprite-base-transform,scale(1))}
 }
 @media(prefers-reduced-motion:reduce){
+  .foot-rest,.foot-burst,.battle-root-braid{animation:none!important;transition:none!important}
+  .battle-foot::after,.battle-art-atlas::after{content:none!important}
+  .battle-foot::before,.battle-art-sprite .battle-art-facing{transition:none!important}
+  .battle-sprite-anchor>div:has([data-clip=riposte],[data-clip=rebound],[data-clip=brace]){animation:none!important}
+  [data-clip=riposte] .battle-art-atlas{--cel-x:3;--cel-y:0}
+  [data-clip=rebound] .battle-art-atlas{--cel-x:2;--cel-y:1}
   .battle-sprite-anchor:has([data-cast]){animation:none!important}
   .battle-art-atlas,.battle-art-body{animation:none!important}
-  [data-clip=attack] .battle-art-atlas{background-position:100% 0}
-  [data-clip=hurt] .battle-art-atlas{background-position:66.666667% 100%}
-  [data-clip=brace] .battle-art-atlas{background-position:100% 100%}
+  [data-clip=attack] .battle-art-atlas{--cel-x:3;--cel-y:0}
+  [data-clip=hurt] .battle-art-atlas{--cel-x:2;--cel-y:1}
+  [data-clip=brace] .battle-art-atlas{--cel-x:3;--cel-y:1}
 }

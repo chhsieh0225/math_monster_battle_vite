@@ -766,6 +766,12 @@ test('party guard protects the actual target once; it survives a full block and 
       args.chance = () => true;
       runEnemyTurn(args);
       assert.equal(calls.pHp.length, 0);
+      const hit = calls.attackEffects.find(fx => fx?.impact);
+      assert.equal(hit.targetSlot, 'sub');
+      assert.equal(hit.tactical?.response, response ?? undefined);
+      if (response === 'tide' || response === 'riposte') {
+        assert.equal(hit.tactical.counter, response === 'tide' ? 'water' : 'steel');
+      }
       return { spent, damage: 100 - calls.pHpSub[0], remaining: args.sr.current.eHp };
     };
     const result = attack(kind);
@@ -788,6 +794,7 @@ test('boss releases respect a prepared riposte, boss reduction and lethal damage
     runEnemyTurn(args);
     assert.equal(args.sr.current.tactics.response, null);
     assert.equal(calls.pHp[0] === 0, hp === 1);
+    assert.equal(calls.attackEffects.find(fx => fx?.impact).tactical.counter, hp === 1 ? undefined : 'steel');
     assert.equal(args.sr.current.eHp, 100 - (hp === 1 ? 0 : applyBossDamageReduction(14, 'boss')));
   }
 });

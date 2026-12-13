@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SceneHandoff from './SceneHandoff.tsx';
+import { getSpriteAnimationAsset } from '../../data/spriteAnimationAssets.ts';
+import { battleSpritePreloader } from '../../utils/battleSpritePreload.ts';
+import { scenePreloader } from '../../utils/scenePreload.ts';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const deferredCode = () => {
@@ -29,6 +32,31 @@ function fixture(extra = {}) {
   return { handoff, music, change: (patch) => { handoff.props = { ...handoff.props, ...patch }; update(); },
     html: () => renderToStaticMarkup(handoff.render()), stop: () => handoff.componentWillUnmount() };
 }
+
+test('a broken battle sheet may enter only with its own decoded portrait', async context => {
+  const player = getSpriteAnimationAsset('playerfire0SVG');
+  const boss = getSpriteAnimationAsset('bossDarkPhase2SVG');
+  const loaded = [];
+  context.mock.method(battleSpritePreloader, 'load', async src => src === player.src);
+  context.mock.method(scenePreloader, 'load', async src => { loaded.push(src); return src === boss.portrait; });
+  const prev = globalThis.window;
+  globalThis.window = new EventTarget();
+  const f = fixture();
+  try {
+    f.change({ sceneKey: 'battle:1', sprites: [player.src, boss.src], children: 'Second phase' });
+    await tick();
+    assert.deepEqual(loaded, [boss.portrait]);
+    assert.match(f.html(), /Second phase/);
+    f.change({ sceneKey: 'battle:2', sprites: [getSpriteAnimationAsset('slimeSVG').src], children: 'Slime' });
+    await tick();
+    assert.match(f.html(), /role="alert"/);
+    assert.doesNotMatch(f.html(), /Slime/);
+  } finally {
+    f.stop();
+    if (prev === undefined) delete globalThis.window;
+    else globalThis.window = prev;
+  }
+});
 
 test('cold destination retains a single inert outgoing scene and its music until ready', async () => {
   const code = deferredCode();

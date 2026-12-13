@@ -1,5 +1,5 @@
 import { createImagePreloader, decodeImage, type ImageFactory } from './imagePreload.ts';
-import { getSpriteAnimationAsset } from '../data/spriteAnimationAssets.ts';
+import { getSpriteAnimationAsset, SPRITE_ATLAS } from '../data/spriteAnimationAssets.ts';
 import { getSpriteProfileKey } from '../data/sprites.ts';
 import { computeBossPhase } from './turnFlow.ts';
 import type { EnemyVm, StarterVm, UseBattleState } from '../types/battle';
@@ -68,15 +68,17 @@ export function getBattleSpritePreloadSources(state: PreloadState, conserveNetwo
   return [...sources].slice(0, 8);
 }
 
-const isAtlas = (img: HTMLImageElement) => img.naturalWidth === 2048 && img.naturalHeight === 768;
+export const isBattleAtlas = (img: HTMLImageElement) =>
+  img.naturalWidth === SPRITE_ATLAS.width * SPRITE_ATLAS.columns
+  && img.naturalHeight === SPRITE_ATLAS.height * SPRITE_ATLAS.rows;
 
 export function decodeBattleSprite(src: string, createImage: ImageFactory = () => new Image()): Promise<boolean> {
-  return decodeImage(src, createImage, isAtlas);
+  return decodeImage(src, createImage, isBattleAtlas);
 }
 
 /** Eight decoded RGBA atlases retain at most 48 MiB. */
 export function createBattleSpritePreloader(options: Parameters<typeof createImagePreloader>[0] = {}) {
-  return createImagePreloader({ ...options, validate: isAtlas });
+  return createImagePreloader({ ...options, validate: isBattleAtlas });
 }
 
 export const battleSpritePreloader = createBattleSpritePreloader();

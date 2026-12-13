@@ -1,20 +1,20 @@
 # Painted Battle Effects
 
-The production battle now supports all 101 existing skill recipe IDs through one
+The production battle now supports all 110 existing skill recipe IDs through one
 PixiJS/WebGL canvas. This includes seven starter families, four boss families,
-three knights, Blue Moon Butterfly and the ordinary/evolved enemy skill recipes.
-The count includes catalog aliases, not 101 newly designed gameplay abilities.
+three knights, three demons, Blue Moon Butterfly and ordinary/evolved enemy skills.
+The count includes catalog aliases, not 110 newly designed gameplay abilities.
 Damage formulas, unlocks, saves, sounds and actor atlases are unchanged. The
 remaining playable families now have authored release/contact/recovery timings.
 
 ## Visual Direction
 
 - Authored silhouettes, mineral colors, ink edges, broken highlights and baked
-  directional brush strokes. No generated raster images, stock glow, bloom or
+  directional brush strokes combined with transparent painted artwork. No
   full-screen blur. Existing actor/background art stays at its original quality.
-- The complete catalog uses dedicated presentations: 95 IDs use 25 material
+- The complete catalog uses dedicated presentations: 104 IDs use 27 material
   families and 29 choreographies; five IDs use the three signature families;
-  water:2 uses its dedicated water renderer. These are not 101 unique abilities.
+  water:2 uses its dedicated water renderer.
   The old nine-motion renderer remains only as a fallback for future recipes
   without a choreography, not for any current catalog entry.
 - Individual recipe marks retain crosscuts, guardian symbols and skill identity.
@@ -67,7 +67,7 @@ and idle effects have no RAF loop. Unmount destroys GPU resources and listeners.
 ## Verification
 
 TypeScript, lint, model/catalog tests and production build checks cover the
-integration. Browser QA exercises all 101 recipe IDs in both directions, contact,
+integration. Browser QA exercises the recipe catalog in both directions, contact,
 miss/block, pause/idle, low-FX fallback, context loss and unmount. Narrow layouts
 and large enemies are inspected in the actual BattleScreen component.
 
@@ -117,7 +117,7 @@ and is not included in the production app.
 
 ## Complete Catalog Polish
 
-`skillChoreography.ts` explicitly lists the remaining 95 IDs, their material,
+`skillChoreography.ts` explicitly lists the remaining 104 IDs, their material,
 action and density. A coverage test checks that each current recipe has exactly
 one presentation, with no generic fallthrough, unknown or duplicate entries.
 The new implementation stays in three cohesive modules, rather than one file
@@ -313,3 +313,136 @@ p95 was 0.30ms over 90 warm frames per move; preparation took 0.6-1.9ms. These
 measurements exclude GPU completion and are not physical iPhone FPS measurements.
 Visual checks include all four moves, small/final lion forms, dark and bright
 heaven scenes, narrow 320px and normal layouts, outgoing and incoming attacks.
+
+## Tactical contact art
+
+`public/sprites/effects/tactics-v1.webp` is a transparent 1296 x 648 sheet. Each
+432 x 216 cell is shown at the actor's registered ground line. Rows: roots,
+frost, tide; solar, steel, embers; static, shadow ward, shed leaves. The roots
+share a single image across complementary back and ankle clips; only the
+foreground braid draws above the enemy. Contact spans in `spriteAnimationAssets`
+come from cell 0 (alpha >= 140 in rows 330..367), not the rear-foot rig pivots.
+Recheck spans when replacing artwork. Do not sample pixels during play.
+
+The active question charges the physical caster. Persistent layers read combat
+state; the contact snapshot on the existing attack effect describes what was
+actually spent. Only a damaging counter can start the Pixi return stroke. Its
+two 320 x 320 textures share the existing renderer and pause clock, not the
+skill LRU. Low performance and reduced motion keep the still illustrations
+without requiring WebGL. No additional damage or turn timers.
+
+<details>
+<summary>Art direction and generation prompts (built-in image_gen, transparent background)</summary>
+
+The first source references the player-grass0 and player-grass2 portraits. The
+second is a new sheet and the third references the second. Keep the original
+order, split each sheet into four cells, soften the outermost edges for texture
+sampling, and export as WebP (quality 95 with alpha).
+
+**Source 1**
+
+Create one exquisite, professionally hand-painted transparent sprite of a parasitic root snare for a 2D fantasy monster battle game, landscape 2:1 aspect ratio. The attached tiny green dragon character sprites are references ONLY for linework, palette, brushwork, how its tail leaves taper and the thorny bark on its horns, and the fine hand-painted 16-bit JRPG style. DO NOT DRAW ANY DRAGONS, CHARACTERS OR ANIMALS. Draw only the standalone spell effect as a CUTOUT ON TRANSPARENT ALPHA for compositing around an enemy's ankles. NO mock-up, no background, no ground surface, NO platform, no text.
+
+Art direction: a very low, wide, ASYMMETRIC silhouette with a large completely empty open central space. It is a living wild tangle of twisting woody briar roots, rooted to the ground, gripping from both sides like a trap. One taller sinewy twisting woody stem with a few small hooked ivory thorns emerges on the LEFT and curls inward, a shorter cluster springs up on the RIGHT. Two low irregularly INTERTWINED horizontal tendrils with ochre longitudinal bark striations and bright olive moss accents weave sinuously across the extreme BOTTOM only, forming a LOW scraggly foreground braid, with several wispy tapering forked rootlets. In the middle three-fifths of the width, leave the top 82 percent of the canvas entirely EMPTY TRANSPARENT SPACE where a monster will later be placed. No arch over the top. Keep open top. On either side add a few small sharp lance-shaped pointed leaves with a deep malachite and jade shadow side and warm lime green sunlight along the upper edge, delicate midrib veins, and a restrained scattering of golden glowing pollen on tips. Distinct silhouette, intentional negative space, NOT a circular wreath, NOT a decorative frame, NOT a flat icon. Rich storybook gouache shading and crisp dark evergreen/brown ink outlines, layered hand-brushed details, beautifully irregular contour, sharp cel highlights, no heavy glow. Keep solid stems thick enough to read when the whole sprite is 128px wide. Entire artwork fully in frame including wisps, tightly framed with 4% transparent margin, only ONE connected growth, no shadows on a plane. True transparent background.
+
+**Source 2**
+
+Create a production-quality game art texture atlas: exactly FOUR very different HAND PAINTED fantasy elemental EFFECTS with real TRANSPARENT ALPHA, carefully laid out in a strict 2-column 2-row invisible grid. Landscape 2:1 overall canvas, each quadrant has aspect ratio 2:1. Think richly illustrated high-end storybook JRPG battle sprites painted with a fine gouache brush, detailed painterly dark outlines, shadowed hues and extremely bright highlights. These are environmental elements at the FEET of beasts, NOT characters or UI. Each effect forms its own wide low, slightly foreshortened patch at ground level. Leave the center upper two thirds of each patch OPEN and transparent for the creature. Asymmetry and taper. Precise required placement: each effect fills most of ITS quadrant, never crosses into another, CENTERED at x=25% or 75%, y=25% or 75%. A CLEAR TRANSPARENT MARGIN on all sides of each sprite and a clean empty transparent horizontal and vertical gutter separating them. Four separate illustrations, no drawn grid. Neither big floating objects nor icons.
+TOP LEFT: Translucent glacial ICE CRYSTAL cluster spreading out of fine frost cracks across the ground. Several tilted jagged pale aqua icy prisms with sapphire refracted edges and crystal clear white specular faces rising on each outer edge, especially the right, leaving the middle empty. Thin airy cold mist and scattered snow dust, fine silver frost.
+TOP RIGHT: a small swirling arc of TURQUOISE SEA WATER curling from left, dipping low in the middle and breaking at the right like a foamy tidal wave. Deep teal shadow, jade translucency, calligraphic ivory sea froth, detailed separated spray. No ice.
+BOTTOM LEFT: divine GOLDEN LIGHT collecting on the ground, a pair of ethereal swept-up little clusters of pale golden lion mane feathers made from sunlight and wind, translucent pale honey wisps with just a few precise golden flecks of light, slightly taller left. No metal. Open airy centre.
+BOTTOM RIGHT: SILVER STEEL battle spirit, three short brushed silver and blue-steel metallic crescent blade slivers sweeping up diagonally as if striking the ground, layered with thin hairline speed strokes, small flying hot gold sparks, bright blue-white razor edges. OPEN CENTER. No ring. No sun or spark icons. No swords, no hilts.
+Absolutely no ground slab, no background, no borders or card badges, no checkerboard, no words, no text or symbols, no circles, no characters, no monster, no props, no watermarks. Fully isolated sprites with crisp silhouettes and delicate internal detail at game scale.
+
+**Source 3**
+
+Create a high-end JRPG effects atlas with real transparent alpha. Exactly FOUR separate fully isolated horizontal magical battle effects in four equal quadrants (2x2 invisible grid on a horizontal widescreen 2:1 image, each quadrant also 2:1). Transparent background. As if by the same master illustrator as the attached game effects sheet: same arrangement and footprint size, same quality of hand-painted Japanese storybook sprite art, nuanced dark strokes, very fine painterly texture, strong value contrast, highlights, vibrant richly shaded details. Replace ALL four sprites entirely; make four NEW unique effects. No ice, water, feathers, or metal. For each, the tactical effect wraps AROUND the base of an invisible monster, so the CENTER of each sprite MUST BE OPEN and transparent. Extremely low in middle, taller on ONE side, wisps and specks of light. No creature or text. Keep clean transparent gutters between all 4 effects. Precise layout:
+TOP LEFT: burning ground, two small tongues of brilliant fire spring gold, vermilion, tiny low charred embers, calligraphic curling flames trailing irregular sparks and a wisp of smoke at sides. Taller on LEFT. Mostly flame not stone.
+TOP RIGHT: a delicate network of jagged arcing golden electrical discharges with ivory bright cores jumping from both sides of a low arc of sparkling electric filaments. Forks dip toward the thin middle with pale amber halos at tips and a couple of glowing sparks. Lightning in the air not rock. Taller on RIGHT.
+BOTTOM LEFT: dark dragon ward, scaly obsidian purple dragon scales, pointed, lit by exquisite violet glowing cracks and a trace of shadowy half-transparent ink smoke like black flames sweeping up from each edge of the ground. Tiny glints in the ink. Bright violet/sapphire glints, no circular outline, not a whole dragon nor any organ. Open center.
+BOTTOM RIGHT: a subtle scatter of freshly plucked curling dark and lime green lanceolate leaves swept up from ground (five separated individually painted emerald leaves, some golden pollen, tiny fragments of warm brown bark and two ivory flower petals). Loose organic scattering NOT a wreath.
+No backdrop or floor, no tiles or boxes, no characters, no solid circular rings, no generic icons. Do not crop any art, leave a clear transparent safety margin and keep each drawing wholly in its own quadrant. High resolution, sharp details and color, soft hand painted organic style.
+
+</details>
+
+## Skill paintings and actor recovery
+
+`public/sprites/effects/skills-v1.webp` is one 1024 x 1280 RGBA sheet (5 MiB
+decoded, 8 columns by 10 rows). The 80 cells are shared by 110 IDs via
+`skillArtwork.ts`. All 44 playable slots have their own paintings. In-game
+cards, enemy tells, answer prompts and the near-foot release use the same
+mapping. The optional image loads at low priority. A missing sheet leaves
+the previous icons and procedural paint available.
+
+Many organic projectiles and fragments reuse the paintings in the four
+contour cells of the existing 24 MiB Pixi texture cache. Shape-specific
+effects (including lightning, ice, solar, tidal, guardian and signature
+effects) retain their authored motion. No new WebGL context, permanent
+game loop or combat timer. In the SVG fallback, a cropped image can
+replace the existing shape. A texture prepared without art can be
+replaced while warming, never on the next frame of a live cast.
+
+A registered actor uses its own portrait on failure. The mounted sheet
+must load with the correct dimensions; retry at 350 ms and 1800 ms after
+each failure, then on reconnect or returning to the tab. A single clipped
+image and the specular mask share the same step timing and cel indices.
+The portrait, sheet and cast position use the same frame calibration.
+
+Manual checks: 320 x 568 and 390 x 844 browser layouts, co-op, malformed
+and missing images, and temporary HTTP 503 responses on both sides. All
+65 sheet/portrait pairs decoded in the browser and a five-sample smoke
+pass exercised all 110 skill IDs. This is not a physical-device benchmark.
+
+<details>
+<summary>Built-in image generation: common prompt plus five row specifications</summary>
+
+Five separate transparent 4 x 4 PNGs, each 1254 x 1254. In order below:
+cut at rounded quarter boundaries, inset 3 px per 128 px cell, feather
+outer alpha to avoid neighboring texture bleed, attenuate the last set's
+translucent haze and pack row-major into WebP at quality 95. For each
+generation, prepend the common paragraph to that set's specification.
+
+Create a new SQUARE 4 by 4 sprite sheet for a hand-painted JRPG. Exactly SIXTEEN different isolated beautiful, dynamic elemental attack brush strokes on true TRANSPARENT ALPHA. Invisible regular grid of FOUR ROWS AND FOUR COLUMNS of SQUARE CELLS. A single effect centered within each square. Each occupies 83 percent of its own square, leave clear transparent gutters between sprites. No overlap. No captions, letters, glyphs, frames, grid lines, borders, UI, opaque background, ground, checkerboard or cast shadows. No circles around sprites. No characters. NO extra objects.
+Unified premium storybook fantasy game paint style. Delicately tapered fine gouache painting, sharp ink shadow edges, glowing highlights painted by hand; dynamic strong sweeping diagonal silhouettes with a few little flecks and strands trailing. A sense of motion from lower LEFT to upper RIGHT. Rich contrast, vivid luminous colors with tiny ivory-gold paint sparks, shadowed deep colored outlines, readable at small scale. No plastic, no flat clip art, no realism.
+
+**Set 1**
+
+TOP ROW left to right: (1) brilliant vermilion curling FIRE comet with golden core, (2) translucent turquoise curling sea WAVE with calligraphic ivory foam and spray, (3) single curved pointed fresh jade green LEAF blade with luminous yellow veins, trailing two tiny flying leaves, (4) forked golden LIGHTNING bolt with white center and glowing yellow arcs.
+SECOND ROW: (1) a whorl of brilliant GOLDEN lion mane made of radiant warm sunlight and windswept wisps, (2) three curved SILVER metallic claw slashes sweeping up together with cobalt steel shadows and gleaming white razor edges, (3) a long translucent jagged ICE spear with a few little fragments, glacial cyan refraction, (4) black fire comet with amethyst edges, dark dragon scales and purple-black smoke trail.
+THIRD ROW: (1) a heavy swishing curved woody bramble VINE whip with ivory thorns and a few green leaves, (2) a long jagged black OBSIDIAN thorn erupting with glowing PURPLE cracks, (3) a dripping swirling TOXIC POISON splash with a few little flying drops, magenta fuchsia and violet with green glimmers, (4) one divine silver white angel FEATHER with thin streaks of pale blue and gold.
+BOTTOM ROW: (1) craggy amber granite ROCK meteor with floating rubble and hot orange cracks, (2) luminous ethereal lavender and rose fairy BUTTERFLY with iridescent wings and stardust, (3) bright slender ornate ivory-gold fantasy sword of light pointing diagonally up right, (4) swirling mint teal spectral ghost flame with blue shadows and whippy flowing trails.
+IMPORTANT: exactly sixteen equal sized sprites, with transparent padding on ALL sides of each, all on same sheet.
+
+**Set 2**
+
+TOP ROW, ice magic, left to right: (1) a snow-white and sapphire frosty snowball orb studded with crystal needles, (2) single angled glacial ice MIRROR, translucent hexagonal sheet of glass refracting ultra pale icy rim light, white specular streak, (3) THREE diagonal sweeping curved icicle claw slashes together with a few chips, (4) a large watchful frosty blue tiger eye surrounded by a blizzard of ice.
+SECOND ROW, lightning: (1) turbulent spherical ball of luminous electric sparks, (2) single concentrated golden lightning STRIKE reaching downward off a dark blue storm cloud, (3) three separate thin lightning bolts crashing down together, golden blinding light with purple undertones, (4) three jagged black iron links of a chain with glowing golden lightning wrapping around them.
+THIRD ROW water: (1) one large turquoise shimmering iridescent water BUBBLE with three smaller droplets, (2) a long elegant glowing thin cerulean rushing wave crescent whiplash with spray, (3) a huge crashing turquoise wall of water with white froth, (4) a spiraling deep indigo swirling whirlpool funnel with sapphire blue highlights.
+BOTTOM ROW fire and nature: (1) a billowing crescent streak of red and gold flame, (2) a volcanic explosion fire plume erupting upwards with lava sparks and smoke, (3) a red-hot glowing black lava meteor with amber-gold flames, tumbling diagonally down to the left, (4) a tornado formed out of forest green and bright yellow green leaves swirling in a helix.
+IMPORTANT: exactly sixteen equal sized sprites, transparent padding on ALL sides, all on same sheet. No words or letters.
+
+**Set 3**
+
+TOP ROW silver steel magic, left to right: (1) A polished glinting split steel shield with a soaring silver wolf silhouette in profile, (2) ONE sweeping silver crescent slash, blue steel and pale glinting trailing lines, (3) two intersecting sharp icy blue steel slashes with gold sparks, (4) three shining silver blades pointing downwards raining down.
+SECOND ROW sun lion magic of pale golden light: (1) three slashing golden luminous claw marks, (2) ROARING golden heavenly lion head in profile, (3) a blazing golden leaping lion silhouette made of divine ethereal fire, (4) eclipse of a black sun surrounded by brilliant corona of curling luminous golden flame, hot white rim.
+THIRD ROW dark dragon magic: (1) Three obsidian claw marks with fiery indigo highlights, (2) a swirling black hole vortex inky black center with violet lightning around perimeter, (3) dragon head profile breathing black amethyst FIRE, (4) dark storm cloud with raging black lightning with white centers edged in purple.
+BOTTOM ROW hydra venom magic: (1) curving pair of serpent fangs dripping viridian venom, (2) curling hazardous wave of iridescent toxic lime GREEN liquid, (3) a single vicious striking teal and purple cobra head with fangs, (4) three-headed hydra emerging from billowing teal and violet smoke.
+IMPORTANT: exactly sixteen equal sized sprites, transparent padding on ALL sides. No borders. No words or letters.
+
+**Set 4**
+
+TOP ROW crimson dragon: (1) a fierce diagonal pair of red metallic dragon claw slashes, (2) large red and black dragon wing cutting through air, (3) a jet of intense scarlet and gold dragon fire roaring to the right, (4) three red hot flaming meteor feathers falling.
+SECOND ROW sword god: (1) very sharp curved stroke of gleaming ivory-gold metal cutting through the air, (2) a floating array of FIVE golden blades forming an arc, (3) a brilliant diagonal space rift splitting through midnight blue space with molten gold edges, (4) one long bright ivory-gold divine celestial sword descending point down, trailing golden ribbons.
+THIRD ROW mathematical angel knights LIGHT: (1) a gleaming long slender glowing ivory arrow with golden feathers, pointing diagonally downwards, (2) a twisting ribbon of pale gold and turquoise fluid metal interweaving in a luminous infinity knot, (3) translucent cyan crystal cube breaking into smaller glowing blue cubes with golden edges, (4) a bright crescent made of shimmering moonstone with cobalt blue undertones and blue stars.
+BOTTOM ROW mathematical demons DARK: (1) volcanic blazing red jagged geometric shards diverging and exploding like a fan, (2) infinity knot of purple-black twisting obsidian blades, (3) dark fractured black cube breaking apart with red light glowing out from within, (4) translucent curved pink and lilac shard of faceted opal sugar candy, glowing pink glints.
+IMPORTANT: exactly sixteen equal sized sprites, transparent padding on ALL sides. No words or letters, no borders.
+
+**Set 5**
+
+TOP ROW poison and shadow: (1) sickle slash of sharp segmented mantis blade oozing bright magenta venom, (2) blooming violet and magenta deadly lotus flower wafting toxic pink fumes, (3) a dark violet bat wing with hot pink rim light sweeping through smoky shadow, (4) twisting chain of four links made of cursed dark amethyst steel with silvery edges.
+SECOND ROW storm, stone and dream: (1) two streaming blue-and-gold lightning feathers, (2) cluster of jagged pale violet rock crystals glowing inside with aquamarine light, (3) sparkling rose lavender flowing dream silk ribbon winding into a loose spiral with white stars, (4) a long pointed faceted lavender and pink shooting crystal star with an iridescent tail.
+THIRD ROW: (1) bouncy lime green translucent slime ball with little jumping green droplets, (2) two sharp shards of silver steel meteorite leaping with sparks, (3) a puff of bright yellow lime magic mushroom spores with flying miniature toadstools, (4) a surging splash of glossy rich brown mud and flying lumps of earth.
+BOTTOM ROW: (1) purple ghostly will-o-the-wisp lantern fire, wispy and ethereal, (2) a hot blue and silver mechanical energy blast with a striated bright plasma core, (3) a shot of spiraling red and white striped candy with a gold sparkle tail, (4) a fierce vivid SWALLOWTAIL butterfly with sparkling bright blue iridescent wings.
+IMPORTANT: exactly sixteen equal sized sprites, transparent padding on ALL sides. No words or letters, no borders.
+
+</details>

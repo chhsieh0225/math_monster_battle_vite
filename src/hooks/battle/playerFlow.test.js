@@ -1062,7 +1062,29 @@ test('roots reward chosen party hits, can be refreshed or harvested but cannot d
   assert.equal(elementStrike('grass', 1, { tactics }).state.tactics.roots, 3);
   const harvest = elementStrike('grass', 3, { tactics, charge: 3 });
   assert.equal(harvest.state.tactics.roots, 0);
+  assert.equal(harvest.calls.atkEffect.find(fx => fx?.impact).tactical.target, 'harvest');
+  const last = elementStrike('grass', 0, { tactics: { ...tactics, roots: 1 } });
+  assert.equal(last.calls.atkEffect.find(fx => fx?.impact).tactical.target, 'shed');
   assert.equal(elementStrike('grass', 3, { charge: 3 }).state.eHp - harvest.state.eHp, 12);
+});
+
+test('tactical accents follow a landed setup or spend, never a cast prediction', () => {
+  for (const [id, setup, expected] of [
+    ['fire', { burnStack: 2 }, 'detonate'], ['electric', { staticStack: 1 }, 'overload'],
+    ['water', { tideStack: 3 }, 'surge'], ['tiger', { shattered: true }, 'shatter'],
+    ['wolf', { tactics: { ...EMPTY_TACTICS, stance: true } }, 'pierce'],
+    ['lion', { tactics: { ...EMPTY_TACTICS, seal: true } }, 'radiance'],
+  ]) {
+    const ctx = elementStrike(id, 2, setup, { slot: 'sub' });
+    const [launch, hit] = ctx.calls.atkEffect.filter(Boolean);
+    assert.equal(launch.tactical, undefined);
+    assert.equal(hit.sourceSlot, 'sub');
+    assert.equal(hit.tactical?.target, expected, id);
+  }
+  const miss = elementStrike('grass', 3, { charge: 3, tactics: { ...EMPTY_TACTICS, roots: 2 },
+    enemy: { id: 'ghost', trait: 'phantom', mType: 'dark', maxHp: 2000 } }, { chance: () => true });
+  assert.ok(miss.calls.atkEffect.every(fx => !fx?.tactical));
+  assert.equal(miss.state.tactics.roots, 2);
 });
 
 test('burst, tide, overload and mirror bonuses require a landed setup and obey resource caps', () => {

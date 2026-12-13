@@ -1,3 +1,4 @@
+import { SkillInk } from '../../ui/SkillInk.tsx';
 import { getEnemySkill, enemySkillNameKey, canDisruptEnemySkill, type EnemySkillActor, type EnemySkillSlot } from '../../../data/enemySkills.ts';
 import { memo, useMemo, useCallback, useState } from 'react';
 import { alignOpsToGrade, type Grade } from '../../../data/gradeCurriculum.ts';
@@ -214,6 +215,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
         {shattered && <span>{t('battle.tactics.frost')}</span>}
       </div>}
       {battleMode !== 'pvp' && !bossIntent && enemyAction && <section className="battle-enemy-skill-intent" data-disrupted={enemySkillContext?.state.disrupted || undefined} aria-live="polite">
+        <SkillInk id={enemyAction.skillId} />
         <strong>{t('battle.enemySkill.next', 'Next: {move}', { move: t(enemySkillNameKey(enemyAction), enemyAction.name) })}</strong>
         {enemySkillContext?.state.disrupted && <span>{t('battle.enemySkill.weakenedShort', 'Disrupted')}</span>}
         <InfoHint label={t('ui.help.enemy', 'Enemy action and counters')}>
@@ -243,7 +245,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
       {bossIntent && (
         <section className={`battle-intent ${bossIntent.charging ? 'is-charging' : ''}`} aria-label={t('battle.intent.title')}>
           <div className="battle-intent-head" role="status">
-            {enemyAction && <span>{t(enemySkillNameKey(enemyAction), enemyAction.name)}</span>}
+            {enemyAction && <span><SkillInk id={enemyAction.skillId} /> {t(enemySkillNameKey(enemyAction), enemyAction.name)}</span>}
             <strong>{t(`battle.intent.${bossIntent.event}`, bossIntent.event)}</strong>
             <InfoHint label={t('ui.help.boss', 'Boss tactics')}>
               <p>{t(bossIntent.charging ? 'battle.tactic.rule' : 'battle.intent.conditional')}</p>
@@ -307,7 +309,7 @@ export const BattleMoveMenu = memo(function BattleMoveMenu({
                 </div>
               )}
               <div className="move-name-row">
-                <span className="move-icon">{m.icon}</span>
+                <span className="move-icon"><SkillInk id={`${activeStarter.id}:${i}`} fallback={m.icon} /></span>
                 <span className="move-name">{m.name}</span>
               </div>
               <div className="move-status-tags">

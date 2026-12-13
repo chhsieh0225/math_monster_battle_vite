@@ -8,6 +8,7 @@ import { paintIceTile } from './iceSkillArt.ts';
 import { paintSolarTile } from './solarSkill.ts';
 import { bakeGuardianRadiance, paintHolyForm } from './guardianSkillRadiance.ts';
 import { paintDarkDragonTile } from './darkDragonSkill.ts';
+import { SKILL_CELL, SKILL_COLUMNS, skillCell } from './skillArtwork.ts';
 
 type Brush = { paint: Paint; ink: string; light: string; finish?: SkillChoreography['finish'] };
 const TAU = Math.PI * 2;
@@ -385,13 +386,60 @@ function drawActionForm(ctx: CanvasRenderingContext2D, plan: SkillChoreography, 
   } else drawMaterial(ctx, pigment, frame, b);
 }
 
+// Stamp into the existing four contour frames. Leave specialist renderers and
+// geometry-dependent moves (e.g. interlocking chain links) on their own tracks.
+function stampDrawing(ctx: CanvasRenderingContext2D, sheet: HTMLImageElement, cell: number,
+  plan: SkillChoreography, tile: number) {
+  const { pigment, action } = plan;
+  const fleck = tile === 4;
+  if (tile > 4 || plan.finish || plan.radiance) return false;
+  const wings = pigment === 'butterfly';
+  const loose = wings || ['leaf', 'root', 'feather', 'moon', 'slime', 'mud', 'wisp', 'spore', 'candy'].includes(pigment);
+  const crest = action === 'ripple';
+  if (!loose && !crest && !['orb', 'meteor', 'sprout', 'serpents', 'claws', 'bloom', 'surge'].includes(action)) return false;
+  if (fleck && !loose && pigment !== 'stone') return false;
+  // A storm sheds individual leaves; spines, wing tips and crest foam shed smaller fragments.
+  if (pigment === 'leaf' || (fleck && pigment === 'root')) cell = 2;
+  if (fleck && pigment === 'feather') cell = 11;
+  if (fleck && pigment === 'stone') cell = 73;
+  if (fleck && pigment === 'moon') cell = 6;
+  const phase = tile * Math.PI / 2;
+  const light = Math.sin(phase), tilt = Math.cos(phase);
+  const size = fleck ? 164 : 206;
+  ctx.save();
+  if (!fleck) {
+    const turn = action === 'sprout' && pigment !== 'ember' ? -.67 : action === 'meteor' ? -.75
+      : action === 'surge' && pigment === 'ember' ? -2.35 : 0;
+    ctx.rotate(turn + tilt * (wings ? .16 : .065));
+    if (wings) ctx.scale([1, .72, .34, .83][tile], .97 + light * .03);
+    else if (crest) ctx.transform(1, 0, light * .09, .9 + tilt * .07, 0, -tilt * 5);
+    else ctx.scale(.97 + light * .03, .97 - light * .03);
+  }
+  ctx.drawImage(sheet, cell % SKILL_COLUMNS * SKILL_CELL, Math.floor(cell / SKILL_COLUMNS) * SKILL_CELL,
+    SKILL_CELL, SKILL_CELL, -size / 2, -size / 2, size, size);
+  if (!fleck) {
+    // Restrict the traveling highlight to the paint, not its rectangular texture.
+    ctx.globalCompositeOperation = 'source-atop';
+    const shine = ctx.createLinearGradient(-100, 50, 100, -50);
+    const peak = .16 + tile * .22;
+    shine.addColorStop(peak - .15, '#fff9df00');
+    shine.addColorStop(peak, '#fff9df52');
+    shine.addColorStop(peak + .15, '#fff9df00');
+    ctx.fillStyle = shine;
+    ctx.fillRect(-108, -108, 216, 216);
+  }
+  ctx.restore();
+  return true;
+}
+
 export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRecipe, type: string,
-  lighting: ReturnType<typeof getEffectLighting>): HTMLCanvasElement {
+  lighting: ReturnType<typeof getEffectLighting>, skillId?: string, sheet?: HTMLImageElement | null): HTMLCanvasElement {
   const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Choreography texture unavailable');
   const c = paintedPalette(recipe, type);
   const material = plan.pigment;
+  const cell = skillCell(skillId);
   const b: Brush = { paint: [c.shade, c.pigment, c.light], ink: c.ink,
     light: lighting === 'night' ? '#f4efda' : c.highlight, finish: plan.finish };
   if (b.finish) {
@@ -432,6 +480,9 @@ export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRec
         electricStroke(ctx, 'M-85 17-67 5-49 11-36-8-17 0-3-11 16 3 31-7 43 7 63 2 85 18M-49 11-55 30-74 39M43 7 56-27 71-34M-17 0-30-32-45-38', b, 1.6);
         line(ctx, 'M-64 50Q-31 64-8 52M29-48Q51-47 64-37', b.paint[1], 2, .3);
       } else electricCorona(ctx, b, tile === 6);
+    } else if (sheet && cell !== undefined && stampDrawing(ctx, sheet, cell, plan, tile)) {
+      ctx.restore();
+      continue;
     } else if (tile < 4) drawActionForm(ctx, plan, tile, b);
     else if (b.finish && tile === 4) metalChip(ctx);
     else if (b.finish && tile === 6) metalImpact(ctx, b.finish === 'gilded');

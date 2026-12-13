@@ -2,11 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { advanceBattleEffectClock, getBattleTidalLayout, getBattleTidalTime, getEffectLighting, getPaintedFrame, getTidalFrame, hasPaintedEffect, isNewEffectCast, isTidalEffect, TIDAL_TIMING } from './skillEffectModel.ts';
+import { advanceBattleEffectClock, getBattleTidalLayout, getBattleTidalTime, getEffectLighting, getPaintedFrame, getReturnStroke, getTidalFrame, hasPaintedEffect, isNewEffectCast, isTidalEffect, TIDAL_TIMING } from './skillEffectModel.ts';
 import { BattleSkillEffect } from './BattleSkillEffect.tsx';
 import { getSkillActorKeys } from '../../utils/skillPresentation.ts';
 import { getSkillRecipe, SKILL_RECIPE_IDS } from './skillRecipes.ts';
 import { paintedPalette } from './paintedSkillArt.ts';
+import { SKILL_COLUMNS, SKILL_ROWS, skillCell } from './skillArtwork.ts';
+
+test('all skill IDs select an in-bounds illustration and each playable family has four distinct readings', () => {
+  const used = new Set();
+  for (const id of SKILL_RECIPE_IDS) {
+    const cell = skillCell(id);
+    assert.ok(Number.isInteger(cell) && cell >= 0 && cell < SKILL_COLUMNS * SKILL_ROWS, id);
+    used.add(cell);
+    if (id.endsWith(':3')) {
+      assert.equal(new Set([0, 1, 2, 3].map(i => skillCell(id.slice(0, -1) + i))).size, 4, id);
+    }
+  }
+  assert.equal(used.size, SKILL_COLUMNS * SKILL_ROWS);
+  assert.equal(skillCell('missing:1'), undefined);
+});
 
 const launch = (props = {}) => ({ type: 'water', idx: 2, lvl: 5, skillId: 'water:2', flightMs: 320, ...props });
 const hit = (effect, at, outcome = 'hit') => ({ ...effect, impact: { outcome, at } });
@@ -74,6 +89,23 @@ test('Tidal Impact keeps its own water model; actor ownership is unchanged for c
   }
   assert.deepEqual(getSkillActorKeys(launch({ sourceSlot: 'sub' })), { source: 'playerSub', target: 'enemyMain' });
   assert.deepEqual(getSkillActorKeys(launch({ targetSide: 'player', targetSlot: 'sub' })), { source: 'enemyMain', target: 'playerSub' });
+});
+
+test('return strokes follow only actual counter hits, from the defender back to the attacker', () => {
+  const layout = getBattleTidalLayout(target, source, { width: 390, height: 450 });
+  for (const counter of ['water', 'steel']) {
+    const fx = launch({ targetSide: 'player', targetSlot: 'sub', tactical: { counter } });
+    const sample = (age, effect = hit(fx, 0)) => getReturnStroke(advanceBattleEffectClock(null, effect, age, false), layout);
+    for (const age of [0, 71, 460, 800]) assert.equal(sample(age), null);
+    for (const invalid of [fx, hit(fx, 0, 'blocked'), hit(fx, 0, 'miss'), hit(launch(), 0)]) assert.equal(sample(180, invalid), null);
+    assert.equal(sample(72).x, source.cx);
+    assert.equal(sample(278).x, target.cx);
+    assert.equal(sample(278).kind, counter);
+    const contact = hit(fx, 0);
+    const stopped = advanceBattleEffectClock(null, contact, 170, true);
+    const before = getReturnStroke(stopped, layout);
+    assert.deepEqual(getReturnStroke(advanceBattleEffectClock(stopped, contact, 2170, false), layout), before);
+  }
 });
 
 test('battle layout preserves measured diagonal anchors and bounds mobile wave size', () => {

@@ -1,5 +1,5 @@
 import { enemySkillNameKey, type EnemySkillState } from '../../data/enemySkills.ts';
-import { MAX_MOVE_LVL } from '../../data/constants.ts';
+import { MAX_MOVE_LVL, ULTIMATE_COST } from '../../data/constants.ts';
 import { EMPTY_TACTICS, nextCharge, type TacticState } from '../../utils/combatTactics.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import type { EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
@@ -13,7 +13,7 @@ import {
   getSignatureCastAnimation,
 } from '../../utils/effectTiming.ts';
 import type { AchievementId } from '../../types/game';
-import type { AttackEffectVm, BattleAnimationSetter, BossTactic } from '../../types/battle';
+import type { AttackEffectVm, BattleAnimationSetter, BossTactic, TacticalImpact } from '../../types/battle';
 import { effectOrchestrator } from './effectOrchestrator.ts';
 import { fxt } from './battleFxTargets.ts';
 import { isBattleActiveState, scheduleIfBattleActive } from './menuResetGuard.ts';
@@ -574,7 +574,8 @@ export function runPlayerAnswer({
             return;
           }
 
-          if (s.cursed) setCursed(false);
+          const hadCurse = s.cursed;
+          if (hadCurse) setCursed(false);
 
           let impactSound = 'hit';
           if (isCrit) {
@@ -606,7 +607,7 @@ export function runPlayerAnswer({
             prepared, skillState, shatterDmg, burn, burnDmg, staticDmg, nextStatic,
             willFreeze, markFrost, furyHeal, afterHp,
           } = (sr.current.bossCharging && plan.charged) || plan.normal;
-          const { fireTactic, fire: tactics, element: elementTactic, nature } = link;
+          const { fire: tactics, element: elementTactic, nature } = link;
           const previous = s.tactics ?? EMPTY_TACTICS;
           const next = afterHp > 0 ? link.next : EMPTY_TACTICS;
           if (previous.roots !== next.roots || previous.seal !== next.seal
@@ -616,7 +617,7 @@ export function runPlayerAnswer({
           }
           if (link.quickCharge) setCharge(nextCharge(answerCharge, false, false));
           if (rootDmg) safeToIfBattleActive(() => addD(`🌱-${rootDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#86efac'), 370);
-          if (link.cleanse && s.cursed) {
+          if (link.cleanse && hadCurse) {
             const actor = isSubAttacker ? fxt().playerSub : fxt().playerMain;
             addD(tr(t, 'battle.tactics.cleanse', 'Cleansed'), actor.x, actor.y, '#fef08a');
           }
@@ -694,28 +695,9 @@ export function runPlayerAnswer({
             }), fxt().enemyAbove.x, fxt().enemyAbove.y, '#67e8f9'), 340);
           }
 
-          if (shatterDmg > 0) {
-            safeToIfBattleActive(() => addD(tr(t, 'battle.tag.shatter', '💎Shatter'), fxt().enemyAbove.x, fxt().enemyAbove.y, '#22d3ee'), 400);
-          }
           if (s.shattered || nature?.kind === 'tiger' || markFrost) setShattered(markFrost);
-          if (nature?.nextShattered && afterHp > 0) safeToIfBattleActive(() => addD(tr(t, 'battle.tactics.frost', 'Frost marked'),
-            fxt().enemyAbove.x, fxt().enemyAbove.y, '#67e8f9'), 220);
-
           setEnemyExposed(tactics.nextExposed || Boolean(nature?.nextExposed));
-          if (fireTactic === 'kindle' || fireTactic === 'breach' || nature?.nextExposed || tactics.consumedStacks > 0 || hadOpening) {
-            const event = tactics.consumedStacks > 0 ? 'detonate' : fireTactic === 'breach' || nature?.nextExposed ? 'breach'
-              : hadOpening ? 'exploit' : 'kindle';
-            safeToIfBattleActive(() => addD(tr(t, `battle.tactics.feedback.${event}`, event,
-              { stacks: tactics.consumedStacks || tactics.nextBurn }), fxt().enemyAbove.x, fxt().enemyAbove.y,
-              event === 'breach' || event === 'exploit' ? '#fbbf24' : '#fb923c'), 220);
-          }
-          if (elementTactic) {
-            const { kind, next, spent, added, dischargeDamage } = elementTactic;
-            if (kind === 'water') setTideStack(next);
-            if (added > 0 || spent > 0) safeToIfBattleActive(() => addD(tr(t, `battle.tactics.${kind}.${dischargeDamage > 0 ? 'discharge' : spent > 0 ? 'spent' : 'built'}`,
-              spent > 0 ? 'Spent {stacks}' : 'Stored {stacks}', { stacks: spent || next }),
-              fxt().enemyAbove.x, fxt().enemyAbove.y, kind === 'water' ? '#38bdf8' : '#facc15'), 220);
-          }
+          if (elementTactic?.kind === 'water') setTideStack(elementTactic.next);
           if (burn !== null) setBurnStack(burn);
           if (burnDmg > 0) safeToIfBattleActive(() => addD(`🔥-${burnDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#f97316'), 500);
           if (healedAtContact > 0) {
@@ -748,7 +730,22 @@ export function runPlayerAnswer({
           }
 
           setEHp(afterHp);
-          setAtkEffect({ ...attackEffect, impact: createAttackImpact(plan.outcome) });
+          // Snapshot before React removes spent marks. One accent per actor keeps the pose readable.
+          const tactical: TacticalImpact = {
+            source: link.cleanse && hadCurse ? 'purify'
+              : afterHp > 0 && link.response && link.response !== 'scorch' ? link.response
+              : link.quickCharge && answerCharge < ULTIMATE_COST ? 'focus'
+              : healedAtContact > 0 ? 'mend'
+              : moveIdx === 0 && next.seal && starter.id === 'lion' ? 'seal'
+              : moveIdx === 0 && next.stance && starter.id === 'wolf' ? 'stance' : undefined,
+            target: tactics.consumedStacks ? 'detonate' : staticDmg > 0 ? 'overload'
+              : link.harvest && rootDmg ? 'harvest' : shatterDmg ? 'shatter' : willFreeze ? 'freeze'
+              : link.markBonus ? (starter.id === 'wolf' ? 'pierce' : 'radiance')
+              : elementTactic?.spent ? (elementTactic.kind === 'water' ? 'surge' : 'arc')
+              : rootDmg && !next.roots ? 'shed' : hadOpening || (ward && nextWard === 0) ? 'opening' : undefined,
+          };
+          setAtkEffect({ ...attackEffect, impact: createAttackImpact(plan.outcome),
+            ...(tactical.source || tactical.target ? { tactical } : {}) });
           sfx.play(impactSound);
           if (impactSound === 'effective' || impactSound === 'resist') sfx.play('hit');
           setEAnim(HIT_ANIMS[vfxType] || 'enemyHit 0.5s ease');

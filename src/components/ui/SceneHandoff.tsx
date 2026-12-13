@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { scenePreloader } from '../../utils/scenePreload.ts';
 import { battleSpritePreloader } from '../../utils/battleSpritePreload.ts';
+import { getBattlePortraitForSheet } from '../../data/spriteAnimationAssets.ts';
 import type { BgmTrack } from '../../utils/sfx/bgm.ts';
 
 type Props = {
@@ -88,7 +89,12 @@ export default class SceneHandoff extends Component<Props, State> {
     // Resolve against the latest props, not the snapshot from before an intro timer or state update.
     void Promise.all([
       this.props.code?.load().then(() => true) ?? Promise.resolve(true),
-      ...tasks.map(({ src, loader }) => loader.load(src)),
+      ...tasks.map(async ({ src, loader }) => {
+        if (await loader.load(src)) return true;
+        // Degrade only a known actor, never a missing backdrop or a failed scene import.
+        const portrait = loader === battleSpritePreloader && getBattlePortraitForSheet(src);
+        return !!portrait && generation === this.generation && scenePreloader.load(portrait);
+      }),
     ]).then((results) => {
       if (generation !== this.generation) return;
       clearTimeout(deadline);

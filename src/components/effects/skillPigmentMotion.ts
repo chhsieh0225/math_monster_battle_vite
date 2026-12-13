@@ -322,14 +322,20 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         const trail = Math.max(0, travel - i * .13);
         const curve = Math.sin(trail * Math.PI) * size * (i % 2 ? -.2 : .16) * (rush ? .25 : 1);
         const s = size * (rush ? .86 : vector ? .75 : .44) * (1 - i * .12);
+        const facing = Math.atan2(dy, Math.abs(dx));
+        const tilt = pigment === 'ember' && !rush ? (facing - Math.PI * .75) * dir
+          : pigment === 'sword' ? angle + Math.PI / 2 : rush ? facing * dir : phase * .24;
         form(phase + i * .14, a.cx + dx * trail, a.cy + dy * trail + curve, s, s * (vector ? .45 : 1),
-          pigment === 'sword' || pigment === 'candy' ? angle + Math.PI / 2 : rush ? angle : phase * .24, .94 - i * .24, dir);
+          tilt, (.94 - i * .24) * (.46 + .54 * Math.sin(trail * Math.PI)), dir);
       }
       if (vector) put(7, x, y, size * .6, size * .6, angle, .7);
     } else {
       burst(rush ? 1.15 : .8);
       if (rush) {
-        form(phase, b.cx + dir * size * out(age / 190) * .18, b.cy, size, size * .8, angle, fade * .63, dir);
+        const recoil = out(age / 190);
+        const bearing = Math.atan2(dy, Math.abs(dx)) * dir;
+        form(phase, b.cx - dir * size * (.2 - recoil * .32), b.cy - size * recoil * .13,
+          size * 1.14, size * .9, bearing - dir * recoil * .32, fade * .84, dir);
         ground(1.25, .48);
       } else if (pigment === 'tide' || pigment === 'slime') {
         ground(.6 + out(age / 240) * .9, .72);
@@ -399,7 +405,9 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         const sx = a.cx + dx * reach - dir * i * size * .18;
         const sy = a.cy + dy * reach + size * .16;
         const scale = (.4 + reach * .6) * (1 - i * .12);
-        form(phase + i * .21, sx, sy, size * scale, size * scale * (1 - f.decay * .38), 0, fade * (1 - i * .15), dir);
+        const swell = size * scale;
+        form(phase + i * .21, sx - dir * swell * .16, sy + swell * .075, swell, swell * (.78 - f.decay * .32),
+          0, fade * (1 - i * .22) * (f.contact ? .62 : .86), dir);
       }
     } else {
       const count = 4 + tier, reach = f.contact ? 1 : out(p);
@@ -439,13 +447,38 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         form(phase + i * .2, b.cx, b.cy, size * (1.1 - i * .17) * (1 - collapse * .35),
           size * (knot ? .85 : .55), turn, fade * (.75 - i * .16));
       } else {
-        const s = size * (mirror ? .65 : .42);
-        form(phase + i * .16, cx, cy, s, s * (mirror ? 1.25 : 1), mirror ? -.15 : turn + Math.PI / 2,
-          fade * (.6 + Math.sin(turn) * .16));
+        const swarm = action === 'swarm';
+        const s = size * (mirror ? .65 : swarm ? .28 + tidalSeed(i) * .14 : .42);
+        const tilt = pigment === 'butterfly' ? Math.sin(turn) * .45 : turn + Math.PI / 2;
+        const spread = swarm ? size * .085 : 0;
+        form(phase + i * .16, cx + Math.cos(turn) * spread, cy + Math.sin(turn) * spread + (swarm ? s * .29 : 0),
+          s, s * (mirror ? 1.25 : 1), mirror ? -.15 : tilt, fade * ((swarm ? .81 : .6) + Math.sin(turn) * .16));
       }
     }
-    if (f.contact) { ground(1.2, .46); if (mirror) burst(1.18, .65); else mark(.95, .43); }
-  } else if (action === 'vine' || action === 'chain' || action === 'serpents' || action === 'weave') {
+    if (f.contact) { ground(1.2, .46); if (mirror) burst(1.18, .65); else if (action !== 'swarm') mark(.95, .43); }
+  } else if (action === 'vine') {
+    // The lash lands at the ankles. As it retracts, two counter-curls meet the planted braid.
+    const startX = a.cx + dir * a.size * .24, startY = a.cy + a.size * .17;
+    const endX = b.cx - dir * b.size * .21;
+    const reach = out(p), wrap = f.contact ? out(age / 155) : 0;
+    const count = Math.min(9, Math.max(4, Math.ceil(Math.hypot(endX - startX, groundY - startY) / (size * .31))));
+    for (let i = 0; i < count; i++) {
+      const t = (i + .5) / count, along = t * reach;
+      const bend = Math.sin(t * TAU - p * 2) * Math.sin(t * Math.PI) * size * .14;
+      const cx = startX + (endX - startX) * along, cy = startY + (groundY - startY) * along + bend;
+      const scale = size * (.59 - .14 * t) * (.5 + .5 * reach);
+      const turn = Math.atan2(groundY - startY, endX - startX) + .79 + Math.cos(t * TAU - p * 2) * .26;
+      form(phase + t, cx, cy, scale, scale, turn, (.84 - t * .09) * reach * (1 - wrap));
+    }
+    if (f.contact) {
+      for (const side of [-1, 1]) {
+        const s = size * (.18 + wrap * .37);
+        form(phase, b.cx + side * size * (.32 - wrap * .085), groundY - s * .15,
+          s, s * .72, side * (.74 - wrap * .48), fade * .87, -side);
+      }
+      ground(.95, .42);
+    }
+  } else if (action === 'chain' || action === 'serpents' || action === 'weave') {
     const links = action === 'chain', serpent = action === 'serpents', weave = action === 'weave';
     const count = links ? 9 + tier : serpent ? 3 + tier * 2 : 7;
     for (let i = 0; i < count; i++) {
@@ -536,8 +569,10 @@ export function drawChoreographedSkill(clock: BattleEffectClock, layout: TidalLa
         const localRise = beat ? out((beat.age + 5) / (pigment === 'ember' ? 52 : 105)) : rise;
         const h = size * (1.08 - Math.abs(i - (count - 1) / 2) * .13) * localRise;
         const side = i - (count - 1) / 2;
-        form(phase + i * .21, gx + side * size * .24, groundY - h * .4,
-          size * .7, h, side * .11, (beat?.alpha ?? fade) * .94, i % 2 ? -1 : 1);
+        const flank = pigment === 'root' || pigment === 'stone' || pigment === 'serpent' || pigment === 'ember';
+        const height = flank ? h * (.4 + Math.min(1, Math.abs(side)) * .32) : h;
+        form(phase + i * .21, gx + side * size * .24, groundY - height * .4,
+          size * (flank ? .46 : .7), height, side * .11, (beat?.alpha ?? fade) * (flank ? .84 : .94), i % 2 ? -1 : 1);
         if (beat && pigment === 'ember') put(6, gx + side * size * .24, groundY - h * .18,
           size * .6, size * .48, side * .1, beat.alpha * Math.exp(-beat.age / 65) * .7);
       }

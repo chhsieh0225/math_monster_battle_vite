@@ -1,3 +1,5 @@
+import { SkillInk } from '../ui/SkillInk.tsx';
+import { tacticPaint } from '../effects/skillArtwork.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { isStarterRecommended, type Grade } from '../../data/gradeCurriculum.ts';
 import type { CSSProperties } from 'react';
@@ -464,9 +466,10 @@ export default function SelectionScreen({
             >
               <div className="selection-card-top">
                 <div className={`selection-card-sprite ${selected ? 'is-selected' : ''}`}>
+                  {selected && !locked && <span aria-hidden="true" className="selection-aura" style={tacticPaint(starter.type)} />}
                   <div
                     key={`${starter.id}_stage_${selectedStageIdx}_${selected ? 'selected' : 'idle'}`}
-                    className={`selection-card-sprite-inner ${selected && selectedStageIdx > 0 ? 'is-evolved-flip' : ''}`}
+                    className="selection-card-sprite-inner"
                   >
                     <MonsterPortrait
                       profileKey={getSpriteProfileKey(selectedStage.svgFn)}
@@ -539,7 +542,7 @@ export default function SelectionScreen({
                   <div className="selection-card-move-grid">
                     {starter.moves.map((move, idx) => (
                       <div key={idx} className="selection-move-chip">
-                        <div className="selection-move-chip-icon">{move.icon}</div>
+                        <div className="selection-move-chip-icon"><SkillInk id={`${starter.id}:${idx}`} fallback={move.icon} /></div>
                         <div className="selection-move-chip-name">{move.name}</div>
                         <div className="selection-move-chip-desc">{move.desc}</div>
                       </div>

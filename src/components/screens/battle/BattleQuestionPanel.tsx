@@ -1,3 +1,4 @@
+import { SkillInk } from '../../ui/SkillInk.tsx';
 import { memo, useSyncExternalStore } from 'react';
 import { renderMathText } from '../../ui/MathText';
 import type { ReactNode } from 'react';
@@ -56,6 +57,7 @@ type BattleQuestionPanelProps = {
   feedback: FeedbackVm | null;
   activeStarter: StarterVm;
   selectedMove: MoveVm;
+  skillId?: string;
   questionTypeLabel: string;
   timedMode: boolean;
   answered: boolean;
@@ -81,6 +83,7 @@ export const BattleQuestionPanel = memo(function BattleQuestionPanel({
   feedback,
   activeStarter,
   selectedMove,
+  skillId,
   questionTypeLabel,
   timedMode,
   answered,
@@ -116,7 +119,7 @@ export const BattleQuestionPanel = memo(function BattleQuestionPanel({
         </div>
       )}
       <div className="battle-question-head">
-        <span className="battle-question-icon">{selectedMove.icon}</span>
+        <span className="battle-question-icon"><SkillInk id={skillId} fallback={selectedMove.icon} /></span>
         <span className="battle-question-title">{selectedMove.name}！</span>
         <span className="battle-question-sub">
           {activeStarter.typeIcon} {activeStarter.name}

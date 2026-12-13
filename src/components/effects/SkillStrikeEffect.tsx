@@ -125,7 +125,7 @@ export const SkillStrikeEffect = memo(function SkillStrikeEffect({ effect, sourc
       </g>
     </g>}
     {recipe ? !blocked && <SkillChoreography key={hit ? `hit-${effect.impact?.at}` : 'launch'}
-      recipe={recipe} hit={hit} tier={tier} idx={effect.idx} lowPerf={lowPerf} uid={uid}
+      recipe={recipe} skillId={effect.skillId} hit={hit} tier={tier} idx={effect.idx} lowPerf={lowPerf} uid={uid}
       radius={radius} source={source} target={target} /> : <g transform={`translate(${source.cx} ${source.cy}) rotate(${angle})`}>
       <g key={hit ? 'contact' : 'launch'} className="skill-stream">
         {Array.from({ length: strands }, (_, i) => <svg key={i} x="0" y={(ultimate ? -38 : -26) + (i - (strands - 1) / 2) * 17}

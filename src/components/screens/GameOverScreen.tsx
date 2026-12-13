@@ -1,3 +1,4 @@
+import { SkillInk } from '../ui/SkillInk.tsx';
 import { useState, useRef } from 'react';
 import type { ChangeEvent, KeyboardEvent, CSSProperties } from 'react';
 import { calcScore, saveScore } from '../../utils/leaderboard.ts';
@@ -291,7 +292,7 @@ export default function GameOverScreen({
         <div className="game-over-move-levels">
           {starter.moves.map((move, idx) => (
             <div key={idx} className="game-over-move-level-item">
-              <div className="game-over-move-icon">{move.icon}</div>
+              <div className="game-over-move-icon"><SkillInk id={`${starter.id}:${idx}`} fallback={move.icon} /></div>
               <div className="game-over-move-level" style={{ '--move-color': move.color } as CSSProperties}>Lv.{mLvls[idx]}</div>
               <div className="game-over-move-power">{getPow(idx)}</div>
             </div>

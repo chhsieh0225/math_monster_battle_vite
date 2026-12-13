@@ -7,6 +7,7 @@ import { advanceBattleEffectClock, getBattleTidalLayout, getBattleTidalTime, get
 import type { BattleEffectClock } from './skillEffectModel.ts';
 import type { PaintedSkillRenderer } from './paintedSkillRenderer.ts';
 import { getSkillChoreography } from './skillChoreography.ts';
+import { useSkillSheet } from './skillArtwork.ts';
 
 type Props = {
   effect: AttackEffectVm | null;
@@ -33,6 +34,7 @@ export const BattleSkillEffect = memo(function BattleSkillEffect({ effect, sourc
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const active = hasPaintedEffect(effect) ? effect : null;
   const enabled = !lowPerf && !reduced && !failed;
+  const paint = useSkillSheet();
   const shouldWarm = enabled;
   const [cast, setCast] = useState<{ effect: AttackEffectVm; gpu: boolean } | null>(null);
   // Choose once at launch: a late module download cannot replace an SVG mid-flight.
@@ -87,7 +89,7 @@ export const BattleSkillEffect = memo(function BattleSkillEffect({ effect, sourc
     }
     const task = setTimeout(warm, 60);
     return () => clearTimeout(task);
-  }, [ready, active, hidden, paused, warmSkillId, warmType, warmEnemySkillId, warmEnemyType, scene, fail]);
+  }, [ready, active, hidden, paused, warmSkillId, warmType, warmEnemySkillId, warmEnemyType, scene, fail, paint]);
 
   useLayoutEffect(() => {
     let frame = 0;

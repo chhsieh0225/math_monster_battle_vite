@@ -111,7 +111,7 @@ export function getPaintedFrame(clock: BattleEffectClock) {
   const flightMs = effect.flightMs ?? getAttackEffectHitDelay(effect.type);
   const contact = Boolean(effect.impact && effect.impact.outcome !== 'miss' && effect.impact.outcome !== 'blocked');
   // Enemy/support flows clear at 540ms; authored recoveries must finish before that.
-  const settleMs = getSignatureCastAnimation(effect.skillId) ? 500
+  const settleMs = effect.tactical?.counter || getSignatureCastAnimation(effect.skillId) ? 500
     : Math.min(680, Math.max(220, getAttackEffectClearDelay(effect) - flightMs - 80));
   const decay = contact ? clamp01(clock.contactAge / settleMs) : 0;
   const fade = contact ? (1 - clamp01((decay - .2) / .8)) ** 1.4 : 1;
@@ -119,6 +119,27 @@ export function getPaintedFrame(clock: BattleEffectClock) {
     flight: contact ? 1 : Math.min(.999, clock.flightAge / Math.max(1, flightMs)),
     visible: effect.impact ? contact && decay < 1 : true,
     done: Boolean(effect.impact) && (!contact || decay >= 1),
+  };
+}
+
+/** The defender returns the stroke to the attacker, on the original impact clock. */
+export function getReturnStroke(clock: BattleEffectClock, layout: TidalLayout) {
+  const { effect, contactAge: ms } = clock;
+  const kind = effect.tactical?.counter;
+  if (!kind || effect.targetSide !== 'player' || ms < 72 || ms >= 460
+    || (effect.impact?.outcome !== 'hit' && effect.impact?.outcome !== 'critical')) return null;
+  const { target: from, source: to } = layout;
+  const dx = to.cx - from.cx, dy = to.cy - from.cy;
+  const size = Math.min(layout.width * .28, layout.height * .27, from.size * .83, 148);
+  const t = clamp01((ms - 72) / 206);
+  const p = t * t * (3 - 2 * t);
+  const bow = Math.sin(Math.PI * p) * size * (kind === 'water' ? .34 : .12);
+  const fade = clamp01((460 - ms) / 182);
+  return {
+    kind, x: from.cx + dx * p, y: from.cy + dy * p - bow,
+    rotation: Math.atan2(dy, dx) + (p - .5) * (kind === 'water' ? .88 : .44),
+    scale: size / 100 * (.64 + .4 * p + .3 * (1 - fade)),
+    alpha: clamp01((ms - 72) / 52) * fade,
   };
 }
 

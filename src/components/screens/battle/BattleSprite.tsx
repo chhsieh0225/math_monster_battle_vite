@@ -2,8 +2,9 @@ import { memo, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { getSpriteAnimationAsset } from '../../../data/spriteAnimationAssets.ts';
 import MonsterSprite from '../../ui/MonsterSprite';
-import { getSpriteBodyMotion, resolveBattleSpriteClip } from './battleSpriteMotion.ts';
-import { battleSpritePreloader } from '../../../utils/battleSpritePreload.ts';
+import MonsterPortrait from '../../ui/MonsterPortrait';
+import { getSpriteBodyMotion, resolveBattleSpriteClip, type ActorLight } from './battleSpriteMotion.ts';
+import { battleSpritePreloader, isBattleAtlas } from '../../../utils/battleSpritePreload.ts';
 import './BattleSprite.css';
 
 type BattleSpriteProps = {
@@ -12,46 +13,70 @@ type BattleSpriteProps = {
   size: number;
   style?: CSSProperties;
   animation: string;
+  light?: ActorLight;
 };
 
 type AtlasProps = BattleSpriteProps & {
   asset: NonNullable<ReturnType<typeof getSpriteAnimationAsset>>;
 };
 
-function AtlasSprite({ asset, svgStr, size, style, animation }: AtlasProps) {
-  const [ready, setReady] = useState(() => battleSpritePreloader.isReady(asset.src));
+function AtlasSprite({ asset, profileKey, svgStr, size, style, animation, light }: AtlasProps) {
+  const [status, setStatus] = useState<'pending' | 'shown' | 'failed'>('pending');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
-    const unsubscribe = battleSpritePreloader.subscribe(asset.src, () => setReady(true));
-    const load = () => {
-      void battleSpritePreloader.load(asset.src).then((decoded) => { if (active && decoded) setReady(true); });
+    const release = battleSpritePreloader.subscribe(asset.src, () => {});
+    void battleSpritePreloader.load(asset.src);
+    return release;
+  }, [asset.src, attempt]);
+  useEffect(() => {
+    if (status !== 'failed') return;
+    const retry = () => {
+      if (document.hidden) return;
+      setStatus('pending');
+      setAttempt(n => n + 1);
     };
-    load();
-    window.addEventListener('online', load);
-    return () => { active = false; unsubscribe(); window.removeEventListener('online', load); };
-  }, [asset.src]);
+    const timer = attempt < 2 ? window.setTimeout(retry, attempt ? 1800 : 350) : undefined;
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [attempt, status]);
 
-  // Retain the same outer 120x100 frame through loading, attacks and hit reactions.
-  if (!ready) return <MonsterSprite svgStr={svgStr} size={size} style={style} />;
+  // The mounted image owns readiness. A speculative decode can outlive a browser cache entry.
+  const ready = status === 'shown';
   const { frame } = asset;
   const { clip, durationMs } = resolveBattleSpriteClip(animation);
   const duration = clip === 'idle' ? 'var(--art-idle-period)' : `${durationMs}ms`;
+  const glint = light?.pulse || (light?.at != null && clip === 'hurt' ? 'hit' : undefined);
   return <div className="battle-art-sprite" role="img" aria-label="Monster sprite"
+    data-ink={glint ? (glint === 'rebound' || glint === 'hit' ? light?.color : glint) : light?.bounce}
+    data-bounce={light?.bounce && !glint && clip === 'idle' || undefined}
+    data-glint={glint} data-focus={light?.prepared && clip === 'idle' || undefined}
+    data-stance={light?.mark}
     data-sprite-art={asset.profile.imgKey} data-clip={clip}
     data-cast={animation.startsWith('signature') ? animation.split(' ')[0] : undefined}
     data-body-motion={getSpriteBodyMotion(asset.profile.imgKey)}
     data-expression={asset.art.idleExpression || undefined} data-still={animation === 'none' || undefined}
     style={{ ...style, width: size, height: size * 100 / 120 }}>
-    <span className="battle-art-facing" style={{ transform: asset.profile.flip ? 'scaleX(-1)' : undefined }}>
-      <span key={animation} className="battle-art-body" style={{
+    {!ready && <MonsterPortrait profileKey={profileKey} svgStr={svgStr} size={size} decorative />}
+    <span className="battle-art-facing" style={{ visibility: ready ? 'visible' : 'hidden',
+      transform: asset.profile.flip ? 'scaleX(-1)' : undefined }}>
+      <span className="battle-art-body" style={{
         left: `${frame.x / 120 * 100}%`, top: `${frame.y}%`,
         width: `${frame.width / 120 * 100}%`, height: `${frame.height}%`,
         transformOrigin: `${asset.art.footX / 512 * 100}% ${368 / 384 * 100}%`,
         animationDuration: duration,
       }}>
         <span className="battle-art-atlas" style={{
-          backgroundImage: `url("${asset.src}")`, animationDuration: duration,
-        }} />
+          '--actor-sheet': `url("${asset.src}")`, animationDuration: duration,
+        } as CSSProperties}>
+          <img key={attempt} src={asset.src} alt="" draggable={false} fetchPriority="high" decoding="sync"
+            onLoad={event => setStatus(isBattleAtlas(event.currentTarget) ? 'shown' : 'failed')}
+            onError={() => setStatus('failed')} />
+        </span>
       </span>
     </span>
   </div>;

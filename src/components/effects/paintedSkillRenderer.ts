@@ -1,16 +1,49 @@
 import { Application, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import { getSkillRecipe } from './skillRecipes.ts';
 import { paintSkillAtlas } from './paintedSkillArt.ts';
-import { clamp01, getBattleTidalTime, getEffectLighting, getPaintedFrame, getTidalLayout, isTidalEffect, tidalSeed, TIDAL_TIMING } from './skillEffectModel.ts';
+import { clamp01, getBattleTidalTime, getEffectLighting, getPaintedFrame, getReturnStroke, getTidalLayout, isTidalEffect, tidalSeed, TIDAL_TIMING } from './skillEffectModel.ts';
 import type { BattleEffectClock, TidalLayout } from './skillEffectModel.ts';
 import { createTidalPainter } from './tidalRenderer.ts';
-import { getSignatureArt, paintSignatureAtlas } from './signatureSkillArt.ts';
+import { getSignatureArt, line, metalEdge, metalWash, paintSignatureAtlas, wash } from './signatureSkillArt.ts';
 import { drawSignatureSkill } from './signatureSkillMotion.ts';
 import { getSkillChoreography } from './skillChoreography.ts';
 import { paintChoreographyAtlas } from './skillPigmentArt.ts';
 import { drawChoreographedSkill } from './skillPigmentMotion.ts';
+import { getSkillSheet } from './skillArtwork.ts';
 
-type Atlas = { root: Texture; tiles: Texture[]; bytes: number };
+type Atlas = { root: Texture; tiles: Texture[]; bytes: number; withSheet: boolean };
+
+// Ink on a transparent texture: the return stroke travels without re-tessellating it.
+function paintReturnStroke(wave: boolean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 320;
+  const c = canvas.getContext('2d');
+  if (!c) throw new Error('No brush surface');
+  c.translate(160, 160); c.scale(1.35, 1.35); c.lineCap = 'round';
+  if (wave) {
+    wash(c, 'M-91 52C-3 82 49-28-20-40C-43-42-48-14-27-13Q-8-15-14-27C10-4-41 32-64-15C-93-90 52-108 61-12Q67 47 22 70Q-37 103-91 52Z',
+      ['#16305e', '#2487b3', '#a7f1db'], 62);
+    wash(c, 'M-65 64Q25 82 21-12Q48 64-35 78ZM-57-46Q-21-91 25-50Q-27-70-43-28Z',
+      ['#164771', '#27859d', '#a0e7d0'], 19, false);
+    metalEdge(c, 'M-16-28C9-4-41 32-64-15C-93-90 52-108 61-12Q67 47 22 70Q-37 103-91 52', 4.4);
+    line(c, 'M-54-12Q-37 16-17-1M-27-13C-59-15-35-60 2-35Q41-9 6 35M45-1Q52 62-30 75', '#c6ffff', 2.4);
+    for (let i = 0; i < 29; i++) {
+      const a = i * .135 - 2.61, r = 69 + 18 * tidalSeed(7 + i);
+      c.beginPath(); c.ellipse(Math.cos(a) * r - 3, Math.sin(a) * r, 1 + tidalSeed(i) * 3, 2, a, 0, Math.PI * 2);
+      c.fillStyle = i % 3 ? '#d5fff3' : '#5bbece'; c.fill();
+    }
+  } else {
+    metalWash(c, 'M-80-95C63-56 90 5-60 99C17 19 18-24-80-95Z', 1, 29);
+    metalEdge(c, 'M-80-95C63-56 90 5-60 99', 4);
+    metalEdge(c, 'M-52-70Q87 6-54 88M-16-83Q46-56 53-12M-23 88L28 47', 1.9, .81);
+    line(c, 'M-43-61Q59 1-31 73M-53-48L-12-17M-82-52L-31-35', '#d6f6ff', 1.8);
+    metalEdge(c, 'M-18-13L88-3M44-38L36 28', 2.4, .94, true);
+  }
+  const stroke = new Sprite(Texture.from(canvas));
+  stroke.anchor.set(.5); stroke.visible = false;
+  return stroke;
+}
+
 export type PaintedSkillRenderer = {
   prepare: (skillId: string, type: string, scene?: string) => void;
   draw: (clock: BattleEffectClock | null, layout: TidalLayout, scene?: string) => void;
@@ -28,6 +61,15 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
   const canvas = app.canvas; canvas.setAttribute('aria-hidden', 'true'); host.appendChild(canvas);
   canvas.addEventListener('webglcontextlost', onLost);
   const root = new Container(); app.stage.addChild(root);
+  let returns;
+  try {
+    returns = { water: paintReturnStroke(true), steel: paintReturnStroke(false) };
+  } catch (error) {
+    canvas.removeEventListener('webglcontextlost', onLost);
+    app.destroy({ removeView: true }, { children: true });
+    throw error;
+  }
+  app.stage.addChild(returns.water, returns.steel);
   const sprites = Array.from({ length: 48 }, () => { const sprite = new Sprite(Texture.EMPTY); sprite.anchor.set(.5); sprite.visible = false; root.addChild(sprite); return sprite; });
   const atlases = new Map<string, Atlas>();
   const atlasKey = (id: string, type: string, scene: string) => `${getSignatureArt(id) || `${id}/${type}`}/${getEffectLighting(scene)}`;
@@ -43,10 +85,12 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
     if (destroyed) return; destroyed = true;
     canvas.removeEventListener('webglcontextlost', onLost);
     water?.destroy();
+    returns.steel.destroy({ texture: true, textureSource: true });
+    returns.water.destroy({ texture: true, textureSource: true });
     atlases.forEach(disposeAtlas); atlases.clear();
     app.destroy({ removeView: true }, { children: true });
   };
-  const prepare = (skillId: string, type: string, scene = '') => {
+  const prepare = (skillId: string, type: string, scene = '', live = false) => {
     if (destroyed) return;
     if (skillId === 'water:2') {
       if (!water) {
@@ -59,12 +103,18 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
     const lighting = getEffectLighting(scene);
     const key = atlasKey(skillId, type, scene);
     const cached = atlases.get(key);
-    if (cached) { atlases.delete(key); atlases.set(key, cached); return; }
+    // Never swap out a procedural fallback in the middle of a cast.
+    const sheet = getSkillSheet();
+    if (cached) {
+      atlases.delete(key);
+      if (live || cached.withSheet || !sheet) { atlases.set(key, cached); return; }
+      disposeAtlas(cached);
+    }
     const recipe = getSkillRecipe(skillId); if (!recipe) return;
     const signature = getSignatureArt(skillId);
     const choreography = getSkillChoreography(skillId);
     const art = signature ? paintSignatureAtlas(signature, lighting === 'night')
-      : choreography ? paintChoreographyAtlas(choreography, recipe, type, lighting) : paintSkillAtlas(recipe, type, lighting);
+      : choreography ? paintChoreographyAtlas(choreography, recipe, type, lighting, skillId, sheet) : paintSkillAtlas(recipe, type, lighting);
     const bytes = art.width * art.height * 4;
     // Evict before uploading so preparing a fifth atlas cannot briefly exceed the budget.
     while (atlases.size >= 4 || atlasBytes + bytes > 24 * 1024 * 1024) {
@@ -74,7 +124,7 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
     const texture = Texture.from(art), columns = art.width / 512;
     const tiles = Array.from({ length: columns * 2 }, (_, i) => new Texture({ source: texture.source,
       frame: new Rectangle(i % columns * 512, Math.floor(i / columns) * 512, 512, 512) }));
-    atlases.set(key, { root: texture, tiles, bytes }); atlasBytes += bytes;
+    atlases.set(key, { root: texture, tiles, bytes, withSheet: Boolean(sheet || signature) }); atlasBytes += bytes;
     // Upload during the question/telegraph, not during the first impact frame.
     app.renderer.texture.initSource(texture.source);
   };
@@ -85,15 +135,23 @@ export async function createPaintedSkillRenderer(host: HTMLElement, onLost: () =
       app.renderer.resize(layout.width, layout.height); lastW = layout.width; lastH = layout.height;
     }
     root.visible = false; water?.setVisible(false);
+    returns.water.visible = returns.steel.visible = false;
     if (!clock) { app.render(); return; }
     const effect = clock.effect;
+    const beat = getReturnStroke(clock, layout);
+    if (beat) {
+      const stroke = returns[beat.kind];
+      stroke.position.set(beat.x, beat.y);
+      stroke.rotation = beat.rotation; stroke.scale.set(beat.scale * .4);
+      stroke.alpha = beat.alpha; stroke.visible = true;
+    }
     if (isTidalEffect(effect)) {
       water ??= createTidalPainter(app); water.setVisible(true);
       water.draw(getBattleTidalTime(clock), effect.lvl, layout, false); return;
     }
     const f = getPaintedFrame(clock), recipe = getSkillRecipe(effect.skillId);
     if (!recipe || !f.visible) { app.render(); return; }
-    prepare(effect.skillId!, effect.type, scene);
+    prepare(effect.skillId!, effect.type, scene, true);
     const key = atlasKey(effect.skillId!, effect.type, scene), atlas = atlases.get(key)!;
     atlases.delete(key); atlases.set(key, atlas);
     sprites.forEach((sprite) => { sprite.visible = false; }); root.visible = true;

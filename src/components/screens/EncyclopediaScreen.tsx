@@ -1,3 +1,4 @@
+import { SkillInk } from '../ui/SkillInk.tsx';
 import { useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import MonsterPortrait from '../ui/MonsterPortrait';
@@ -673,7 +674,7 @@ function StarterDetailModal({ entry, onClose }: StarterDetailModalProps) {
                     className="enc-move-item"
                     style={{ borderColor: `${move.color || tc}22` }}
                   >
-                    <div className="enc-move-icon">{move.icon}</div>
+                    <div className="enc-move-icon"><SkillInk id={`${entry.starterId}:${index}`} fallback={move.icon} /></div>
                     <div>
                       <div className="enc-move-name" style={{ color: move.color || tc }}>{move.name}</div>
                       <div className="enc-move-desc">{move.desc}</div>

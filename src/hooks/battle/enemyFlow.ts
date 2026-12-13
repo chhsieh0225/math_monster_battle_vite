@@ -159,6 +159,8 @@ type ApplyDamageArgs = {
   sourceSlot?: TargetSlot;
   ultimate?: boolean;
   critical?: boolean;
+  response?: ResponseKind | null;
+  counter?: number;
   action?: EnemySkill;
 };
 
@@ -323,7 +325,8 @@ export function runEnemyTurn({
     }
   };
 
-  const applyDamageToTarget = ({ s, target, dmg, label = null, color = '#ef4444', attacker = s.enemy || {}, sourceSlot = 'main', ultimate = false, critical = false, action = getEnemySkill(attacker, 0, ultimate) }: ApplyDamageArgs): number => {
+  const applyDamageToTarget = ({ s, target, dmg, label = null, color = '#ef4444', attacker = s.enemy || {},
+    sourceSlot = 'main', ultimate = false, critical = false, response, counter, action = getEnemySkill(attacker, 0, ultimate) }: ApplyDamageArgs): number => {
     const isSub = target === 'sub';
     const prevHp = isSub ? (s.pHpSub || 0) : (s.pHp || 0);
     const nextHp = Math.max(0, prevHp - dmg);
@@ -340,6 +343,10 @@ export function runEnemyTurn({
       ...getEnemySkillEffect(attacker, computeBossPhase(sourceSlot === 'sub' ? s.eHpSub ?? attacker.maxHp : s.eHp, attacker.maxHp), ultimate, 0, action),
       targetSide: 'player', sourceSlot, targetSlot: target,
       impact: createAttackImpact(critical ? 'critical' : 'hit'),
+      ...(response || counter ? { tactical: {
+        response: response ?? undefined,
+        counter: counter ? response === 'tide' ? 'water' : 'steel' : undefined,
+      } } : {}),
     };
     setAtkEffect(effect);
     // A delayed clear may not erase a newer strike or a newly started battle's FX.
@@ -426,14 +433,12 @@ export function runEnemyTurn({
   };
 
   // A response belongs to the party and triggers once, on a primary hit (not poison or assists).
-  function settleResponse(response: ResponseKind | null, counter: number, target: TargetSlot): boolean {
+  function settleResponse(response: ResponseKind | null, counter: number): boolean {
     const { tactics } = sr.current;
     if (response && tactics) {
       const next = { ...tactics, response: null };
       sr.current = { ...sr.current, tactics: next };
       setTactics(next);
-      const point = target === 'sub' ? fxt().playerSub : fxt().playerMain;
-      addD(tr(t, `battle.tactics.response.${response}`, response), point.x, point.y - 26, '#fde68a');
     }
     if (!counter) return false;
     const remaining = Math.max(0, sr.current.eHp - counter);
@@ -595,6 +600,8 @@ export function runEnemyTurn({
           s: s2,
           target,
           dmg: finalDmg,
+          response: impactPlan.response,
+          counter: counterDmg,
           label: isCrit ? `💥-${finalDmg}` : `-${finalDmg}`,
           color: isCrit ? '#ff6b00' : '#ef4444',
           critical: isCrit,
@@ -604,7 +611,7 @@ export function runEnemyTurn({
         sfx.play('playerHit');
         const impact = target === 'sub' ? fxt().playerSub : fxt().playerMain;
         addP('enemy', impact.x + 20, impact.y + 20, 4);
-        if (settleResponse(impactPlan.response, counterDmg, target)) return;
+        if (settleResponse(impactPlan.response, counterDmg)) return;
         if (isCrit) {
           setEffMsg({ text: tr(t, 'battle.enemy.effect.crit', '🔥 Critical!'), color: '#ff6b00' });
           safeToIfBattleActive(() => setEffMsg(null), 1500);
@@ -801,6 +808,7 @@ export function runEnemyTurn({
             s: s2,
             target,
             dmg: bigDmg,
+            response, counter,
             label: `💀-${bigDmg}`,
             color: '#a855f7',
             ultimate: true,
@@ -808,7 +816,7 @@ export function runEnemyTurn({
           });
           const impact = target === 'sub' ? fxt().playerSub : fxt().playerMain;
           addP('enemy', impact.x + 20, impact.y + 20, 6);
-          if (settleResponse(response, counter, target)) return;
+          if (settleResponse(response, counter)) return;
           if (nh <= 0) {
             safeToIfBattleActive(() => {
               if (handlePlayerPartyKo) {

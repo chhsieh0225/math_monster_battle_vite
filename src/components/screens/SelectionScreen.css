@@ -185,7 +185,12 @@
   transition:transform .3s;
 }
 
-.selection-card-sprite.is-selected{animation:spinSelect .7s ease-in-out}
+.selection-card-sprite.is-selected{position:relative;isolation:isolate}
+.selection-aura{
+  position:absolute;inset:auto -4% 5%;aspect-ratio:2;z-index:-1;
+  pointer-events:none;background-size:300% 300%;background-repeat:no-repeat;
+  transform-origin:50% 86%;transform:scaleY(.68);
+}
 
 .selection-card-btn.is-selected .selection-card-sprite{
   height:clamp(62px, 13vw, 92px);
@@ -196,8 +201,11 @@
   transform-origin:center center;
 }
 
-.selection-card-sprite-inner.is-evolved-flip{
-  animation:selectionHorizontalFlip .55s cubic-bezier(.24,.8,.22,1) both;
+@media(prefers-reduced-motion:no-preference){
+  .is-selected>.selection-card-sprite-inner{
+    transform-origin:50% 90%;animation:selectionPoise .47s ease-out both;
+  }
+  .selection-aura{animation:selectionUnfurl .62s ease-out both}
 }
 
 .selection-card-main{
@@ -357,19 +365,15 @@
   box-shadow:0 4px 20px rgba(14,165,233,0.32);
 }
 
-@keyframes selectionHorizontalFlip{
-  0%{
-    transform:scaleX(1);
-    filter:brightness(1);
-  }
-  48%{
-    transform:scaleX(0.05);
-    filter:brightness(1.18);
-  }
-  100%{
-    transform:scaleX(-1);
-    filter:brightness(1);
-  }
+@keyframes selectionPoise{
+  24%{transform:scale(1.02,.95)}
+  55%{transform:translateY(-5%) rotate(-2deg)}
+  85%{transform:scale(1.01,.985)}
+}
+@keyframes selectionUnfurl{
+  from{opacity:0;transform:scale(.52,.08)}
+  50%{opacity:1;transform:scale(1.02,.92)}
+  to{opacity:.86;transform:scale(1,.68)}
 }
 
 @media (max-width:768px){

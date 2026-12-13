@@ -65,14 +65,20 @@ export function resolveBattleSpriteAnimations({
   const followName = landed && !lowPerfMode && (incoming || battleMode === 'pvp')
     ? getSignatureCastAnimation(attackEffect?.skillId, 'immediate') : undefined;
   const source = `${incoming ? 'enemy' : 'player'}${attackEffect?.sourceSlot === 'sub' ? 'Sub' : 'Main'}`;
+  const reaction = landed && incoming && battleMode !== 'pvp' ? attackEffect?.tactical : undefined;
+  const defend = (slot: 'main' | 'sub', motion: string) => {
+    if (!reaction || (attackEffect?.targetSlot ?? 'main') !== slot || !motion.startsWith('playerHit ')) return motion;
+    if (reaction.counter) return 'playerRiposte .5s ease both';
+    if (reaction.response === 'aegis' || reaction.response === 'riposte') return 'playerWard .5s ease both';
+    return motion;
+  };
   const follow = (slot: string) => followName && source === slot ? `${followName} .4s ease both` : '';
   return {
     enemyMain: enemyDefeated
       ? resolveEnemyDefeat({ isBoss: enemyIsBoss, finisherType: enemyFinisherType, lowPerfMode }).animation
-      : eAnim || follow('enemyMain') || (lowPerfMode ? 'none' : enemyIdle),
+      : eAnim || (reaction?.counter && source === 'enemyMain' ? 'enemyRebound .5s ease both' : follow('enemyMain')) || (lowPerfMode ? 'none' : enemyIdle),
     enemySub: eSubAnim || follow('enemySub') || (lowPerfMode ? 'none' : 'battleFloat 3.8s ease-in-out infinite'),
-    enemyShadow: enemyIsBoss ? 'bossShadowPulse 2.5s ease-in-out infinite' : 'shadowPulse 3s ease-in-out infinite',
-    playerMain: pAnim || follow('playerMain') || (lowPerfMode ? 'none' : 'floatFlip 3s ease-in-out infinite'),
-    playerSub: pSubAnim || follow('playerSub') || (lowPerfMode ? 'none' : 'floatFlip 3.8s ease-in-out infinite'),
+    playerMain: defend('main', pAnim) || follow('playerMain') || (lowPerfMode ? 'none' : 'floatFlip 3s ease-in-out infinite'),
+    playerSub: defend('sub', pSubAnim) || follow('playerSub') || (lowPerfMode ? 'none' : 'floatFlip 3.8s ease-in-out infinite'),
   };
 }

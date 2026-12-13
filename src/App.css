@@ -37,7 +37,6 @@ textarea:focus-visible,
 @keyframes flashWhite{0%{filter:brightness(1)}15%{filter:brightness(3)}30%{filter:brightness(1)}45%{filter:brightness(2.5)}60%{filter:brightness(1)}}
 @keyframes popIn{0%{transform:scale(0.8);opacity:0}100%{transform:scale(1);opacity:1}}
 @keyframes fadeIn{0%{opacity:0}100%{opacity:1}}
-@keyframes spinSelect{0%{transform:rotateY(0deg)}100%{transform:rotateY(360deg)}}
 @keyframes fadeSlide{0%{transform:translateY(12px);opacity:0}100%{transform:translateY(0);opacity:1}}
 @keyframes screenFadeIn{0%{opacity:0;transform:translateY(6px)}100%{opacity:1;transform:translateY(0)}}
 .screen-transition{animation:screenFadeIn .22s ease-out}

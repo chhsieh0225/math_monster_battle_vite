@@ -75,8 +75,6 @@
 @keyframes slideInPlayer{0%{transform:translateX(-120px) var(--battle-sprite-base-transform,scale(1));opacity:0}100%{transform:translateX(0) var(--battle-sprite-base-transform,scale(1));opacity:1}}
 @keyframes battleFloat{0%,100%{transform:translateY(0) var(--battle-sprite-base-transform,scale(1))}50%{transform:translateY(var(--battle-idle-lift,-8px)) var(--battle-sprite-base-transform,scale(1)) scale(var(--battle-idle-scale,1.03))}}
 @keyframes floatFlip{0%,100%{transform:translateY(0) var(--battle-sprite-base-transform,scale(1))}50%{transform:translateY(var(--battle-idle-lift,-6px)) var(--battle-sprite-base-transform,scale(1)) scaleY(var(--battle-idle-scale,1.04))}}
-@keyframes shadowPulse{0%,100%{transform:scaleX(1) scaleY(1);opacity:0.55}50%{transform:scaleX(0.82) scaleY(0.82);opacity:0.25}}
-@keyframes bossShadowPulse{0%,100%{transform:scaleX(1) scaleY(1);opacity:0.55}25%{transform:scaleX(0.9) scaleY(0.9);opacity:0.35}50%{transform:scaleX(1) scaleY(1);opacity:0.5}75%{transform:scaleX(0.85) scaleY(0.85);opacity:0.3}}
 @keyframes dodgeSlide{0%{transform:translateX(0) var(--battle-sprite-base-transform,scale(1))}25%{transform:translate(var(--battle-dodge-x,-60px),var(--battle-dodge-y,-20px)) var(--battle-sprite-base-transform,scale(1));opacity:0.2}55%{transform:translate(var(--battle-dodge-x,-60px),var(--battle-dodge-y,-20px)) var(--battle-sprite-base-transform,scale(1));opacity:0.2}100%{transform:translateX(0) var(--battle-sprite-base-transform,scale(1));opacity:1}}
 @keyframes enemyGrassHit{
   0%{filter:brightness(1) hue-rotate(0deg);transform:translate(0,0) var(--battle-sprite-base-transform,scale(1))}
@@ -216,8 +214,7 @@
 .battle-root.battle-impact-freeze .battle-sprite-player-sub,
 .battle-root.battle-impact-freeze .battle-sprite-core-main,
 .battle-root.battle-impact-freeze .battle-sprite-core-sub,
-.battle-root.battle-impact-freeze .battle-sprite-enemy-shadow,
-.battle-root.battle-impact-freeze .battle-sprite-player-shadow{animation-play-state:paused!important}
+.battle-root.battle-impact-freeze .battle-foot::before{animation-play-state:paused!important}
 .battle-root.battle-impact-shake .battle-arena{animation:battleImpactShake var(--battle-impact-shake-ms) ease-out both}
 .battle-root.battle-impact-settle .battle-arena{animation:battleImpactSettle var(--battle-impact-settle-ms) ease-out both}
 .battle-root.low-perf .battle-impact-contact{display:none}
@@ -565,19 +562,6 @@
   filter:saturate(.9);
   animation:var(--enemy-sub-anim,none);
 }
-.battle-sprite-enemy-shadow{
-  position:absolute;
-  right:var(--enemy-shadow-right);
-  top:var(--enemy-shadow-top);
-  width:var(--enemy-shadow-width);
-  height:12px;
-  background:radial-gradient(ellipse,rgba(0,0,0,.6),transparent);
-  border-radius:50%;
-  z-index:4;
-  transform:scaleX(var(--battle-device-scale,1));
-  transform-origin:center;
-  animation:var(--enemy-shadow-anim,shadowPulse 3s ease-in-out infinite);
-}
 .battle-sprite-player-main{
   position:absolute;
   left:var(--player-main-left,6%);
@@ -603,20 +587,6 @@
   filter:var(--player-sub-filter,none);
   transition:left .35s ease, bottom .35s ease, filter .2s ease, opacity .3s ease, z-index 0s;
   animation:var(--player-sub-anim,none);
-}
-.battle-sprite-player-shadow{
-  position:absolute;
-  left:var(--player-shadow-left);
-  bottom:var(--player-shadow-bottom);
-  width:var(--player-shadow-width);
-  height:10px;
-  background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent);
-  border-radius:50%;
-  z-index:4;
-  transform:scaleX(var(--battle-device-scale,1));
-  transform-origin:center;
-  animation:shadowPulse 3s ease-in-out infinite;
-  transition:left .35s ease, bottom .35s ease;
 }
 .battle-sprite-core{
   will-change:transform,filter;
@@ -1340,7 +1310,16 @@
 .move-status-tags{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
 .move-status-tags:empty{display:none}
 .move-status-tags .move-field-hint,.move-status-tags .move-personality-hint{margin:0}
-.move-icon{font-size:1.25rem;line-height:1}
+.move-icon{font-size:1.25rem;line-height:1;flex:none;width:1.42em;height:1.42em;display:grid;place-items:center}
+.battle-question-icon{flex:none;line-height:1}
+@media(prefers-reduced-motion:no-preference){
+  .battle-question-icon .skill-ink{animation:moveInkRise .35s ease-out}
+  .battle-menu-btn:is(:focus-visible,:active) .skill-ink{transform:rotate(-7deg) scale(1.12)}
+}
+@keyframes moveInkRise{
+  from{transform:scale(.68) rotate(-13deg);opacity:.35}
+  64%{transform:scale(1.1) rotate(4deg)}
+}
 .move-name{
   font-size:0.9375rem;
   font-weight:700;

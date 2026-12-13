@@ -1,3 +1,4 @@
+import { SkillInk } from '../../ui/SkillInk.tsx';
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
 import type { SpriteTarget } from '../../../hooks/useSpriteTargets';
@@ -150,7 +151,7 @@ export const BattleFxLayer = memo(function BattleFxLayer({
       {/* Move level-up toast */}
       {battleMode !== 'pvp' && moveLevelUpIdx !== null && (
         <div className="battle-level-toast">
-          {starter.moves[moveLevelUpIdx].icon} {starter.moves[moveLevelUpIdx].name}{' '}
+          <SkillInk id={`${starter.id}:${moveLevelUpIdx}`} fallback={starter.moves[moveLevelUpIdx].icon} /> {starter.moves[moveLevelUpIdx].name}{' '}
           {t('battle.moveLevelUp', 'leveled up to Lv.{level}! Power -> {power}', {
             level: moveLvls[moveLevelUpIdx],
             power: movePower(starter.moves[moveLevelUpIdx], moveLvls[moveLevelUpIdx], moveLevelUpIdx),

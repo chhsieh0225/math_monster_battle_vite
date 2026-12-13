@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getSpriteBodyMotion, resolveBattleSpriteClip } from './battleSpriteMotion.ts';
+import { getActorLights, getFootprint, getSpriteBodyMotion, resolveBattleSpriteClip } from './battleSpriteMotion.ts';
+import { PROFILES } from '../../../data/spriteProfiles.ts';
 import { decodeBattleSprite } from '../../../utils/battleSpritePreload.ts';
 import { SPRITE_ANIMATION_ASSETS } from '../../../data/spriteAnimationAssets.ts';
 import { resolveBattleSpriteAnimations } from '../../../utils/battleAnimations.ts';
@@ -38,6 +39,65 @@ test('body contraction pivots remain inside every registered silhouette', () => 
     if (getSpriteBodyMotion(key) === 'hover') {
       assert.ok(368 + (top - 368) * .976 - 384 * .018 >= top);
     }
+  }
+});
+
+test('contact spans stay inside every atlas and ground placement mirrors without changing baseline', () => {
+  for (const [key, profile] of Object.entries(PROFILES)) {
+    const art = SPRITE_ANIMATION_ASSETS[profile.imgKey];
+    const [l, r] = art.contact;
+    assert.ok(art.bounds[0] <= l && l < r && r <= art.bounds[2], key);
+    const a = getFootprint(key, true), b = getFootprint(key, false);
+    assert.ok(Math.abs(a.x + b.x - 100) < .001 && a.y === b.y, key);
+    assert.ok(a.y >= 75 && a.y <= 101 && a.width >= 62 && a.width <= 108, key);
+  }
+  assert.ok(getFootprint('playerlion2SVG', true).x > 50);
+});
+
+test('root status stays on the primary enemy; energy, selected move and party reactions respect slots', () => {
+  const s = { eHp: 25, enemy: { id: 'boss', maxHp: 100 }, shadowShieldCD: 2, phase: 'question',
+    battleMode: 'coop', pHp: 50, pHpSub: 35, starter: { type: 'steel' },
+    allySub: { id: 'grass', type: 'grass', moves: [{ type: 'dark' }] }, selIdx: 0, chargeReady: true,
+    tactics: { roots: 3, stance: true, response: 'aegis' } };
+  const lights = getActorLights(s, true);
+  assert.equal(lights.playerMain.mark, 'stance');
+  assert.equal(lights.playerMain.full, false);
+  assert.equal(lights.playerSub.full, true);
+  assert.equal(lights.playerSub.color, 'dark');
+  assert.equal(lights.playerSub.skillId, 'grass:0');
+  assert.equal(lights.playerMain.skillId, undefined);
+  const cast = getActorLights({ ...s, phase: 'text', atkEffect: {
+    type: 'water', targetSide: 'player', sourceSlot: 'sub', skillId: 'monster:slime_pressure',
+  } }, false);
+  assert.equal(cast.enemySub.skillId, 'monster:slime_pressure');
+  assert.equal(cast.enemyMain.skillId, undefined);
+  assert.equal(lights.enemyMain.ward, 2);
+  assert.equal(lights.enemyMain.roots, 3);
+  assert.deepEqual(lights.enemySub, {});
+  for (const overrides of [{ battleMode: 'pvp' }, { eHp: 0 }, { phase: 'bossIntro' }]) {
+    assert.ok(Object.values(getActorLights({ ...s, ...overrides }, false)).every(v => !Object.keys(v).length));
+  }
+  const atkEffect = { type: 'dark', targetSide: 'player', targetSlot: 'sub', impact: { at: 100, outcome: 'hit' } };
+  const resolved = response => getActorLights({ ...s, atkEffect: { ...atkEffect, tactical: { response } } }, false);
+  assert.equal(resolved('scorch').enemyMain.pulse, 'scorch');
+  assert.equal(resolved('scorch').playerSub.pulse, undefined);
+  assert.equal(resolved('aegis').playerSub.pulse, 'aegis');
+  assert.equal(resolved('tide').playerSub.pulse, undefined, 'no return without damage');
+});
+
+test('only the struck slot returns a landed counter, without replacing defeat or a new motion', () => {
+  const args = { eAnim: '', eSubAnim: '', pAnim: '', pSubAnim: 'playerHit 0.5s ease', battleMode: 'coop',
+    attackEffect: { type: 'grass', targetSide: 'player', targetSlot: 'sub',
+      tactical: { response: 'riposte', counter: 'steel' }, impact: { at: 0, outcome: 'hit' } } };
+  const clips = overrides => {
+    const animations = resolveBattleSpriteAnimations({ ...args, ...overrides });
+    return ['playerMain','playerSub','enemyMain'].map(key => resolveBattleSpriteClip(animations[key]).clip);
+  };
+  assert.deepEqual(clips({}), ['idle', 'riposte', 'rebound']);
+  assert.deepEqual(clips({ battleMode: 'pvp' }), ['idle', 'hurt', 'idle']);
+  assert.deepEqual(clips({ pSubAnim: 'attackLunge .4s ease', enemyDefeated: true }), ['idle', 'attack', 'defeat']);
+  for (const outcome of ['blocked', 'miss']) {
+    assert.deepEqual(clips({ attackEffect: { ...args.attackEffect, impact: { outcome } } }), ['idle','hurt','idle']);
   }
 });
 

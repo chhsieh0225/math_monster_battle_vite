@@ -7,7 +7,39 @@ import { BattleSkillEffect } from './BattleSkillEffect.tsx';
 import { getSkillActorKeys } from '../../utils/skillPresentation.ts';
 import { getSkillRecipe, SKILL_RECIPE_IDS } from './skillRecipes.ts';
 import { paintedPalette } from './paintedSkillArt.ts';
-import { SKILL_COLUMNS, SKILL_ROWS, skillCell } from './skillArtwork.ts';
+import { SKILL_COLUMNS, SKILL_ROWS, scheduleSkillWarmup, skillCell } from './skillArtwork.ts';
+
+test('warm one distinct move per idle turn; keep elemental variants and cancel stale work on cast', () => {
+  for (const idle of [true, false]) {
+    const tasks = new Map();
+    const prepared = [];
+    let ticket = 0;
+    const schedule = fn => { tasks.set(++ticket, fn); return ticket; };
+    const cancel = id => tasks.delete(id);
+    const host = idle ? { requestIdleCallback: schedule, cancelIdleCallback: cancel }
+      : { setTimeout: schedule, clearTimeout: cancel };
+    const tick = () => {
+      assert.equal(tasks.size, 1);
+      const [id, fn] = tasks.entries().next().value;
+      tasks.delete(id);
+      fn();
+    };
+    const stop = scheduleSkillWarmup([
+      ['enemy:basic', 'fire'], [undefined, 'water'], ['enemy:basic', 'fire'], ['enemy:basic', 'ice'],
+      ['boss_sword_god:3', 'steel'],
+    ], (...args) => prepared.push(args), host);
+    assert.deepEqual(prepared, []);
+    tick();
+    assert.deepEqual(prepared, [['enemy:basic', 'fire']]);
+    tick();
+    assert.deepEqual(prepared[1], ['enemy:basic', 'ice']);
+    const late = tasks.get(ticket);
+    stop();
+    assert.equal(tasks.size, 0);
+    late();
+    assert.equal(prepared.length, 2);
+  }
+});
 
 test('all skill IDs select an in-bounds illustration and each playable family has four distinct readings', () => {
   const used = new Set();

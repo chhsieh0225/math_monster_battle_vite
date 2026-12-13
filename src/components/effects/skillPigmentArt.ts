@@ -1,6 +1,6 @@
 import { wash, line, fireFrame, metalWash, metalEdge, metalFloorLight, metalImpact, metalChip } from './signatureSkillArt.ts';
 import type { Paint } from './signatureSkillArt.ts';
-import { paintedPalette } from './paintedSkillArt.ts';
+import { paintedPalette, skillSurface } from './paintedSkillArt.ts';
 import type { SkillRecipe } from './skillRecipes.ts';
 import type { SkillPigment, SkillChoreography } from './skillChoreography.ts';
 import type { getEffectLighting } from './skillEffectModel.ts';
@@ -388,16 +388,21 @@ function drawActionForm(ctx: CanvasRenderingContext2D, plan: SkillChoreography, 
 
 // Stamp into the existing four contour frames. Leave specialist renderers and
 // geometry-dependent moves (e.g. interlocking chain links) on their own tracks.
+const loosePigments = new Set(['butterfly', 'leaf', 'root', 'feather', 'moon', 'slime', 'mud', 'wisp', 'spore', 'candy']);
+export function usesSkillSheet(plan: SkillChoreography) {
+  const { pigment, action } = plan;
+  if (plan.finish || plan.radiance || ['umbral', 'solar', 'ice', 'lightning'].includes(pigment)
+    || (pigment === 'ember' && action === 'meteor')) return false;
+  return loosePigments.has(pigment) || ['ripple', 'orb', 'meteor', 'sprout', 'serpents', 'claws', 'bloom', 'surge'].includes(action);
+}
+
 function stampDrawing(ctx: CanvasRenderingContext2D, sheet: HTMLImageElement, cell: number,
   plan: SkillChoreography, tile: number) {
   const { pigment, action } = plan;
   const fleck = tile === 4;
-  if (tile > 4 || plan.finish || plan.radiance) return false;
+  if (tile > 4 || (fleck && !loosePigments.has(pigment) && pigment !== 'stone')) return false;
   const wings = pigment === 'butterfly';
-  const loose = wings || ['leaf', 'root', 'feather', 'moon', 'slime', 'mud', 'wisp', 'spore', 'candy'].includes(pigment);
   const crest = action === 'ripple';
-  if (!loose && !crest && !['orb', 'meteor', 'sprout', 'serpents', 'claws', 'bloom', 'surge'].includes(action)) return false;
-  if (fleck && !loose && pigment !== 'stone') return false;
   // A storm sheds individual leaves; spines, wing tips and crest foam shed smaller fragments.
   if (pigment === 'leaf' || (fleck && pigment === 'root')) cell = 2;
   if (fleck && pigment === 'feather') cell = 11;
@@ -433,13 +438,12 @@ function stampDrawing(ctx: CanvasRenderingContext2D, sheet: HTMLImageElement, ce
 }
 
 export function paintChoreographyAtlas(plan: SkillChoreography, recipe: SkillRecipe, type: string,
-  lighting: ReturnType<typeof getEffectLighting>, skillId?: string, sheet?: HTMLImageElement | null): HTMLCanvasElement {
-  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Choreography texture unavailable');
+  lighting: ReturnType<typeof getEffectLighting>, skillId?: string, sheet?: HTMLImageElement | null,
+  reuse?: HTMLCanvasElement): HTMLCanvasElement {
+  const { canvas, ctx } = skillSurface(2048, reuse);
   const c = paintedPalette(recipe, type);
   const material = plan.pigment;
-  const cell = skillCell(skillId);
+  const cell = sheet && usesSkillSheet(plan) ? skillCell(skillId) : undefined;
   const b: Brush = { paint: [c.shade, c.pigment, c.light], ink: c.ink,
     light: lighting === 'night' ? '#f4efda' : c.highlight, finish: plan.finish };
   if (b.finish) {

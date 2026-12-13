@@ -145,7 +145,7 @@ export async function createTidalRenderer(host: HTMLElement, onLost: () => void)
 }
 
 /** Water shares the production application's context with all other painted skills. */
-export function createTidalPainter(app: Application) {
+export function createTidalPainter(app: Application, manageSize = true) {
   const root = new Container(); root.sortableChildren = true; app.stage.addChild(root);
   const textures: Texture[] = [];
   const shaders: Shader[] = [];
@@ -186,7 +186,7 @@ export function createTidalPainter(app: Application) {
     let lastW = 0, lastH = 0;
     const draw: TidalRenderer['draw'] = (elapsed, level, layout, reducedMotion) => {
       if (destroyed) return;
-      if (lastW !== layout.width || lastH !== layout.height) {
+      if (manageSize && (lastW !== layout.width || lastH !== layout.height)) {
         app.renderer.resize(layout.width, layout.height);
         lastW = layout.width; lastH = layout.height;
       }
@@ -219,8 +219,9 @@ export function createTidalPainter(app: Application) {
         // The curling crest, rather than the texture center, meets the contact anchor.
         const left = direction > 0 ? cx - w * .64 : cx - w * .36;
         const u = uniform.uniforms;
-        u.uBounds.set([left, floor - h * .91 - i * waveSize * .02, w, h]);
-        u.uViewport.set([layout.width, layout.height]);
+        u.uBounds[0] = left; u.uBounds[1] = floor - h * .91 - i * waveSize * .02;
+        u.uBounds[2] = w; u.uBounds[3] = h;
+        u.uViewport[0] = layout.width; u.uViewport[1] = layout.height;
         u.uDirection = direction; u.uTime = f.time / 1000 + i * .7;
         u.uOpacity = fade * (1 - i * .2) * clamp01(f.flight * 7);
       });

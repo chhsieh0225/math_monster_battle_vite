@@ -982,10 +982,14 @@ function BattleScreenComponent({
           scene={sceneKey}
           paused={S.gamePaused}
           lowPerf={!showHeavyFx || UX.lowPerfMode}
-            warmSkillId={getCharacterSkillId((activeStarter || starter).id, S.selIdx ?? 0)}
-            warmType={(activeStarter || starter).moves[S.selIdx ?? 0]?.type || starter.type}
-            warmEnemySkillId={S.battleMode === 'pvp' ? undefined : getEnemySkill(enemy, S.enemySkillState?.main.turn).skillId}
-            warmEnemyType={enemy.id === 'boss_sword_god' ? 'steel' : enemy.mType}
+          warmSkillId={getCharacterSkillId((activeStarter || starter).id, S.selIdx ?? 0)}
+          warmType={(activeStarter || starter).moves[S.selIdx ?? 0]?.type || starter.type}
+          warmEnemySkillId={S.battleMode === 'pvp' || S.eHp <= 0 ? undefined : getEnemySkill(enemy,
+            S.enemySkillState?.main.turn, bossIntent?.charging || bossIntent?.event === 'start_charge').skillId}
+          warmEnemyType={enemy.id === 'boss_sword_god' ? 'steel' : enemy.mType}
+          warmSubSkillId={isCoopBattle && showEnemySub && S.enemySub && (S.eHpSub ?? 0) > 0
+            ? getEnemySkill(S.enemySub, S.enemySkillState?.sub.turn).skillId : undefined}
+          warmSubType={S.enemySub?.id === 'boss_sword_god' ? 'steel' : S.enemySub?.mType}
         />
 
         {/* Enemy info */}

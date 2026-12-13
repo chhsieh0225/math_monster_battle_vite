@@ -1,4 +1,5 @@
 import { tidalSeed } from './skillEffectModel.ts';
+import { skillSurface } from './paintedSkillArt.ts';
 
 export type SignatureArt = 'eruption' | 'wolf' | 'heavenfall';
 export function getSignatureArt(skillId?: string): SignatureArt | null {
@@ -141,10 +142,8 @@ function groundSeal(ctx: CanvasRenderingContext2D, kind: SignatureArt) {
 }
 
 /** Eight 512px cells share a single 8 MiB atlas. Original actor artwork is untouched. */
-export function paintSignatureAtlas(kind: SignatureArt, night = false): HTMLCanvasElement {
-  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Signature pigment texture unavailable');
+export function paintSignatureAtlas(kind: SignatureArt, night = false, reuse?: HTMLCanvasElement): HTMLCanvasElement {
+  const { canvas, ctx } = skillSurface(2048, reuse);
   for (let tile = 0; tile < 8; tile++) {
     ctx.save();
     ctx.beginPath(); ctx.rect(tile % 4 * 512, Math.floor(tile / 4) * 512, 512, 512); ctx.clip();

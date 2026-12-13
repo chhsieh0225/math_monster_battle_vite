@@ -7,7 +7,7 @@ import { advanceBattleEffectClock, getBattleTidalLayout, getBattleTidalTime, get
 import type { BattleEffectClock } from './skillEffectModel.ts';
 import type { PaintedSkillRenderer } from './paintedSkillRenderer.ts';
 import { getSkillChoreography } from './skillChoreography.ts';
-import { useSkillSheet } from './skillArtwork.ts';
+import { scheduleSkillWarmup, useSkillSheet } from './skillArtwork.ts';
 
 type Props = {
   effect: AttackEffectVm | null;
@@ -18,13 +18,17 @@ type Props = {
   warmType?: string;
   warmEnemySkillId?: string;
   warmEnemyType?: string;
+  warmSubSkillId?: string;
+  warmSubType?: string;
   scene?: string;
   paused: boolean;
   lowPerf: boolean;
 };
 
 /** Persistent per battle, not per attack. Battle flow remains the sole owner of damage. */
-export const BattleSkillEffect = memo(function BattleSkillEffect({ effect, source, target, arena, warmSkillId, warmType = 'water', warmEnemySkillId, warmEnemyType = 'dark', scene, paused, lowPerf }: Props) {
+export const BattleSkillEffect = memo(function BattleSkillEffect({ effect, source, target, arena,
+  warmSkillId, warmType = 'water', warmEnemySkillId, warmEnemyType = 'dark', warmSubSkillId, warmSubType = 'dark',
+  scene, paused, lowPerf }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<PaintedSkillRenderer | null>(null);
   const clock = useRef<BattleEffectClock | null>(null);
@@ -77,19 +81,14 @@ export const BattleSkillEffect = memo(function BattleSkillEffect({ effect, sourc
 
   useEffect(() => {
     if (!ready || active || hidden || paused) return;
-    const warm = () => {
-      try {
-        if (warmSkillId) renderer.current?.prepare(warmSkillId, warmType, scene);
-        if (warmEnemySkillId) renderer.current?.prepare(warmEnemySkillId, warmEnemyType, scene);
-      } catch { fail(); }
-    };
-    if ('requestIdleCallback' in window) {
-      const task = window.requestIdleCallback(warm, { timeout: 500 });
-      return () => window.cancelIdleCallback(task);
-    }
-    const task = setTimeout(warm, 60);
-    return () => clearTimeout(task);
-  }, [ready, active, hidden, paused, warmSkillId, warmType, warmEnemySkillId, warmEnemyType, scene, fail, paint]);
+    return scheduleSkillWarmup([
+      [warmSkillId, warmType], [warmEnemySkillId, warmEnemyType], [warmSubSkillId, warmSubType],
+    ], (id, type) => {
+      if (document.hidden) return;
+      try { renderer.current?.prepare(id, type, scene); } catch { fail(); }
+    });
+  }, [ready, active, hidden, paused, warmSkillId, warmType, warmEnemySkillId, warmEnemyType,
+    warmSubSkillId, warmSubType, scene, fail, paint]);
 
   useLayoutEffect(() => {
     let frame = 0;

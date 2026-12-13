@@ -74,3 +74,34 @@ export const getSkillSheet = () => sheet;
 export function useSkillSheet() {
   return useSyncExternalStore(subscribe, getSkillSheet, () => null);
 }
+
+/** Each texture upload gets its own idle turn, including on browsers without idle callbacks. */
+export function scheduleSkillWarmup(moves: [string | undefined, string][],
+  prepare: (id: string, type: string) => void,
+  host: Pick<Window, 'requestIdleCallback' | 'cancelIdleCallback' | 'setTimeout' | 'clearTimeout'> = window) {
+  const queue: [string, string][] = [];
+  for (const [id, type] of moves) {
+    if (id && !queue.some(([a, b]) => a === id && b === type)) queue.push([id, type]);
+  }
+  const idle = typeof host.requestIdleCallback === 'function';
+  let task: number | undefined;
+  let cancelled = false;
+  const next = () => {
+    const move = queue.shift();
+    if (cancelled || !move) return;
+    const run = () => {
+      task = undefined;
+      if (cancelled) return;
+      prepare(...move);
+      next();
+    };
+    task = idle ? host.requestIdleCallback(run, { timeout: 500 }) : host.setTimeout(run, 60);
+  };
+  next();
+  return () => {
+    cancelled = true;
+    if (task === undefined) return;
+    if (idle) host.cancelIdleCallback(task);
+    else host.clearTimeout(task);
+  };
+}

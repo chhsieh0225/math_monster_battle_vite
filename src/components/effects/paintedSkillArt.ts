@@ -68,11 +68,20 @@ const CHIP = 'M-12-30 17-19 13 8-9 31-15 7ZM-7-21 7-14 2 11Z';
 const FIRE_PILLAR = 'M-31 40C-51 13-10-5-23-34C0-27 8-7 4 7C20-6 12-30 21-48C45-13 27 2 37 16C48 33 25 47-1 45Z';
 const DROP = 'M0-34C-7-17-22 3-13 18C-5 34 17 24 17 10Q19-3 0-34Z';
 
-/** Four 512px tiles, baked once: moving form, individual skill seal, dry brush, debris. */
-export function paintSkillAtlas(recipe: SkillRecipe, type: string, lighting: ReturnType<typeof getEffectLighting> = 'neutral'): HTMLCanvasElement {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1024;
+/** Tile painters isolate their transforms and clips with save/restore. Keep the backing store. */
+export function skillSurface(width: number, reuse?: HTMLCanvasElement) {
+  const canvas = reuse ?? document.createElement('canvas');
+  if (!reuse) { canvas.width = width; canvas.height = 1024; }
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Painted skill texture unavailable');
+  if (reuse) { ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.beginPath(); }
+  return { canvas, ctx };
+}
+
+/** Four 512px tiles, baked once: moving form, individual skill seal, dry brush, debris. */
+export function paintSkillAtlas(recipe: SkillRecipe, type: string, lighting: ReturnType<typeof getEffectLighting> = 'neutral',
+  reuse?: HTMLCanvasElement): HTMLCanvasElement {
+  const { canvas, ctx } = skillSurface(1024, reuse);
   const colors = paintedPalette(recipe, type);
   if (lighting === 'sunlit') colors.ink = mix(colors.ink, '#25313e', .24);
   if (lighting === 'night') colors.highlight = mix(colors.highlight, '#edf2e5', .24);

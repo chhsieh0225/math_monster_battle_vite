@@ -7,6 +7,8 @@ import { runAdvanceController } from './advanceController.ts';
 import { runSelectMoveFlow } from './selectMoveFlow.ts';
 import { createEnemyBehaviorState } from '../../data/enemyPersonalities.ts';
 import { withRandomSource } from '../../utils/prng.ts';
+import { EMPTY_TACTICS } from '../../utils/combatTactics.ts';
+import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
 
 function createBaseArgs(overrides = {}) {
   const calls = {
@@ -74,6 +76,7 @@ function createBaseArgs(overrides = {}) {
     setCursed: () => {},
     setEnemyBehavior: () => {},
     setEnemySkillState: () => {},
+    setTactics: () => {},
     setEHpSub: () => {},
     addD: (value, x, y, color) => { calls.damage.push({ value, x, y, color }); },
     addP: (emoji, x, y, count) => { calls.particles.push({ emoji, x, y, count }); },
@@ -751,6 +754,65 @@ test('each boss announces its own ultimate and keeps launch, hit, and KO names c
     if (id === 'boss_sword_god') assert.ok(calls.eAnim.includes('signatureHeavenfallFinish 0.5s ease'));
     assert.ok(calls.text.at(-1).includes(name));
   }
+});
+
+test('party guard protects the actual target once; it survives a full block and never doubles a wolf counter', () => {
+  for (const kind of ['aegis', 'scorch', 'tide', 'riposte']) {
+    const attack = response => {
+      const spent = [];
+      const { args, calls } = createBaseArgs({ randInt: () => 1, setTactics: state => spent.push(state) });
+      Object.assign(args.sr.current, { pHpSub: 100, allySub: { type: 'steel' },
+        tactics: { ...EMPTY_TACTICS, roots: 2, response } });
+      args.chance = () => true;
+      runEnemyTurn(args);
+      assert.equal(calls.pHp.length, 0);
+      return { spent, damage: 100 - calls.pHpSub[0], remaining: args.sr.current.eHp };
+    };
+    const result = attack(kind);
+    const scale = { aegis: .6, scorch: .75, tide: 1, riposte: .7 }[kind];
+    assert.equal(result.damage, Math.round(attack(null).damage * scale));
+    assert.deepEqual(result.spent, [{ ...EMPTY_TACTICS, roots: 2 }]);
+    if (kind === 'riposte' || kind === 'tide') assert.equal(result.remaining, kind === 'tide' ? 92 : 86);
+  }
+  const { args } = createBaseArgs({ setTactics: () => assert.fail('fully blocked hits cannot spend a guard') });
+  Object.assign(args.sr.current, { specDef: true, tactics: { ...EMPTY_TACTICS, response: 'aegis' } });
+  runEnemyTurn(args);
+  assert.equal(args.sr.current.tactics.response, 'aegis');
+});
+
+test('boss releases respect a prepared riposte, boss reduction and lethal damage', () => {
+  for (const hp of [1, 100]) {
+    const { args, calls } = createBaseArgs();
+    Object.assign(args.sr.current, { pHp: hp, bossCharging: true, bossPhase: 1,
+      enemy: { id: 'boss', atk: 20, maxHp: 100, mType: 'dark' }, tactics: { ...EMPTY_TACTICS, response: 'riposte' } });
+    runEnemyTurn(args);
+    assert.equal(args.sr.current.tactics.response, null);
+    assert.equal(calls.pHp[0] === 0, hp === 1);
+    assert.equal(args.sr.current.eHp, 100 - (hp === 1 ? 0 : applyBossDamageReduction(14, 'boss')));
+  }
+});
+
+test('a lethal response ends the encounter before either follow-up or assistance', () => {
+  let wins = 0;
+  const { args, calls } = createBaseArgs({ handleVictory: () => wins++, chance: () => true });
+  Object.assign(args.sr.current, { eHp: 5, enemySub: args.sr.current.enemy, eHpSub: 40,
+    tactics: { ...EMPTY_TACTICS, response: 'tide' } });
+  args.sr.current.enemy.trait = 'swift';
+  runEnemyTurn(args);
+  assert.equal(wins, 1);
+  assert.equal(calls.pHp.length, 1);
+  assert.equal(args.sr.current.eHp, 0);
+});
+
+test('aegis mitigates drain before the recovery cap is applied', () => {
+  const { args, calls } = createBaseArgs();
+  Object.assign(args.sr.current, { eHp: 50, tactics: { ...EMPTY_TACTICS, response: 'aegis' },
+    enemy: { id: 'ghost', atk: 15, maxHp: 1000, mType: 'dark' },
+    enemySkillState: { ...createEnemySkillState(), main: { turn: 1, disrupted: false } } });
+  runEnemyTurn(args);
+  const dealt = 100 - calls.pHp[0];
+  assert.ok(dealt > 0);
+  assert.equal(args.sr.current.eHp, 50 + Math.round(dealt * .35));
 });
 
 test('steel retaliation subtracts from the just-recovered enemy HP, not the pre-siphon snapshot', () => {

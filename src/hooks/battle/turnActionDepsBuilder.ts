@@ -1,8 +1,8 @@
 import type { runSelectMoveFlow } from './selectMoveFlow.ts';
-import type { runEnemyTurnController } from './enemyTurnController.ts';
+import type { runEnemyTurn } from './enemyFlow.ts';
 
 type RunSelectMoveFlowArgs = Parameters<typeof runSelectMoveFlow>[0];
-type RunEnemyTurnArgs = Parameters<typeof runEnemyTurnController>[0];
+type RunEnemyTurnArgs = Parameters<typeof runEnemyTurn>[0];
 
 type BuildSelectMoveFlowArgsArgs = {
   index: number;
@@ -49,6 +49,7 @@ type BuildEnemyTurnArgsArgs = {
     | 'setEHp'
     | 'setEnemyBehavior'
     | 'setEnemySkillState'
+    | 'setTactics'
     | 'setEHpSub'
     | 'setCursed'
   >;
@@ -129,6 +130,7 @@ export function buildEnemyTurnArgs({
     setEHpSub: battleFields.setEHpSub,
     setEnemyBehavior: battleFields.setEnemyBehavior,
     setEnemySkillState: battleFields.setEnemySkillState,
+    setTactics: battleFields.setTactics,
     setEffMsg: ui.setEffMsg,
     setCursed: battleFields.setCursed,
     addD: ui.addD,

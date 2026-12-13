@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildSelectMoveFlowArgs, buildEnemyTurnArgs } from './turnActionDepsBuilder.ts';
-import { createEnemyTurnHandlers } from './flowHandlers.ts';
 
 test('buildEnemyTurnArgs wires all deps correctly', () => {
   const noop = () => {};
@@ -35,6 +34,7 @@ test('buildEnemyTurnArgs wires all deps correctly', () => {
       setEHp: noop,
       setCursed: noop,
       setEnemyBehavior: noop,
+      setTactics: noop,
       setEnemySkillState: noop,
       setEHpSub: noop,
     },
@@ -56,10 +56,11 @@ test('buildEnemyTurnArgs wires all deps correctly', () => {
   });
   assert.equal(args.sr, sr);
   assert.equal(args.safeTo, safeTo);
-  assert.equal(createEnemyTurnHandlers(args).setAtkEffect, noop);
-  assert.equal(createEnemyTurnHandlers(args).setEnemyBehavior, noop);
-  assert.equal(createEnemyTurnHandlers(args).pendingTextAdvanceActionRef, pendingTextAdvanceActionRef);
-  assert.equal(createEnemyTurnHandlers(args).isGamePaused, isGamePaused);
+  assert.equal(args.setAtkEffect, noop);
+  assert.equal(args.setTactics, noop);
+  assert.equal(args.setEnemyBehavior, noop);
+  assert.equal(args.pendingTextAdvanceActionRef, pendingTextAdvanceActionRef);
+  assert.equal(args.isGamePaused, isGamePaused);
 });
 
 test('buildSelectMoveFlowArgs uses battle field diff setter (not UI)', () => {

@@ -121,6 +121,27 @@ test('createPvpEnemyFromStarter returns null for empty starter', () => {
   assert.equal(createPvpEnemyFromStarter(null), null);
 });
 
+test('both players spend their own ultimate energy on cast without resetting their combo', () => {
+  for (const turn of ['p1', 'p2']) {
+    const state = createBasePvpState({ pvpState: { turn, p1: { charge: 3 }, p2: { charge: 3 } } });
+    const actor = turn === 'p1' ? state.starter : state.pvpStarter2;
+    actor.moves[3] = { ...actor.moves[0], risky: true };
+    state.selIdx = 3;
+    const charge = [createNumberSetter(3), createNumberSetter(3)];
+    const combo = [createNumberSetter(1), createNumberSetter(0)];
+    const handled = handlePvpAnswer({
+      state, sr: { current: state }, choice: 8, rand: () => .5, safeTo: noop,
+      sfx: { play: noop }, getOtherPvpTurn: () => turn === 'p1' ? 'p2' : 'p1',
+      setTC: noop, setFb: noop, setPhase: noop, setPAnim: noop, setEAnim: noop,
+      setPvpChargeP1: charge[0].setter, setPvpChargeP2: charge[1].setter,
+      setPvpComboP1: combo[0].setter, setPvpComboP2: combo[1].setter,
+    });
+    assert.ok(handled);
+    assert.deepEqual(charge.map(c => c.getValue()), turn === 'p1' ? [0, 3] : [3, 0]);
+    assert.deepEqual(combo.map(c => c.getValue()), turn === 'p1' ? [2, 0] : [1, 1]);
+  }
+});
+
 test('handlePvpAnswer wrong answer swaps turn and resets current attacker resources', () => {
   const state = createBasePvpState();
   const tw = createNumberSetter(2);

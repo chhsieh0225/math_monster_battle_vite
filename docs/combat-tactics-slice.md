@@ -1,8 +1,21 @@
-# Combat Tactics: First Playable Slice
+# Combat Tactics: Energy and Seven Starter Families
 
-Scope: fire, water, electric, grass and ice tiger starters (all evolution stages) and Dark Dragon King in single,
-co-op and double battles. PvP rules and other characters' individual move
-mechanics remain unchanged. No new persistent progression or art assets.
+All evolution stages share starter tactics in PvE. Co-op shares energy and
+encounter effects, but recovery goes to the slot that actually attacked.
+PvP uses separate energy per player and does not apply PvE links.
+
+## Energy and Timing
+
+- Normal correct answers give 1 energy, capped at 3. In PvE, slot 0 gives
+  2 when starting empty. Wrong answers and timeouts clear energy.
+- A risky move requires 3 energy. A correct answer spends it all without
+  breaking the combo, even if the enemy dodges. Switching targets clears
+  encounter effects, not the party's energy.
+- Only landed, selected attacks apply links. One pending party response can
+  be armed at a time; a new one replaces it. It triggers on the next damaging
+  primary enemy hit, including a boss charge release, not poison, assists or
+  follow-ups. Blocks and skipped enemy turns leave it armed. Counters require
+  a surviving defender and never stack with a second passive steel counter.
 
 ## Fire Moves
 
@@ -10,8 +23,8 @@ mechanics remain unchanged. No new persistent progression or art assets.
 | --- | --- |
 | Spark Shot | Adds 2 burn stacks, capped at 5. |
 | Flame Rush | Adds 1 burn stack, breaks 2 ward layers, exposes the next selected party attack for +20% base damage. |
-| Flame Blast | Consumes existing burn stacks for 6 bonus power per stack. |
-| Darkfire Meteor | Consumes existing burn stacks for 9 bonus power per stack; retains the existing charge/risk rules. |
+| Flame Blast | Consumes existing burn stacks for 6 bonus power each. Spending any arms 25% damage reduction. |
+| Darkfire Meteor | Consumes existing burn stacks for 9 bonus power each. |
 
 Bonus power is added after the shared opening multiplier and before boss-tactic,
 ward, personality and global boss damage modifiers. It is not guaranteed HP
@@ -32,7 +45,7 @@ attacks in co-op, stays intact when another element acts and resets with the ene
 | --- | --- |
 | 0: Bubble | Adds 1 tide. |
 | 1: Wave | Adds 2 tide, at 85% direct damage. |
-| 2: Tsunami | Spends all tide for 8 bonus power each; full tide breaks 2 ward layers. |
+| 2: Tsunami | Spends all tide for 8 bonus power and 2 HP each; full tide breaks 2 ward layers and arms an 8-power counter. |
 | 3: Vortex | Spends all tide for 5 bonus power each; full tide guarantees the existing one-turn freeze. |
 
 The original water freeze chance remains on other water hits and below full tide.
@@ -45,7 +58,7 @@ Electric reuses the existing 0-3 `staticStack`, without another state counter.
 | --- | --- |
 | 0: Orb | Adds 1 charge; reaching 3 triggers the existing 12-power automatic discharge and resets to 0. |
 | 1: Bolt | Spends up to 1 charge for 10 bonus power; does not build or auto-discharge. |
-| 2: Storm | Adds 2 charge; reaching 3 triggers one automatic discharge and resets to 0. |
+| 2: Storm | Adds 2 charge; reaching 3 triggers one automatic discharge, resets static to 0 and restores 1 extra energy. |
 | 3: Chain | Spends all charge for 12 bonus power each; spending at least 2 breaks 2 ward layers. |
 
 Over-cap generated charge is not carried over. Spenders remain selectable with
@@ -54,13 +67,13 @@ change either counter. Automatic support cannot generate, spend or trigger these
 resources. Burst bonus power is subject to the normal direct-hit modifiers;
 automatic discharge retains its existing separate boss-reduced damage path.
 
-The menu derives its forecasts from the same pure `planElementTactic` used at
+The menu derives its forecasts from the same pure `planMoveTactics` used at
 contact. Full-tide control, accelerated charge and extra ward breaking are shown
 on the relevant moves. No new particle, atlas or effect rendering path is added.
 
 ## Grass and Ice Tiger Rollout
 
-No new counter: grass reuses the party opening, and tiger reuses the existing
+Grass shares the party opening and plants roots. Tiger reuses the existing
 enemy `shattered` flag as a frost mark. A mark is not itself a skipped turn.
 The menu and landed-hit resolution share `planNatureTactic`.
 
@@ -69,9 +82,9 @@ Grass healing below is multiplied by the move's current mastery level.
 | Grass slot | Landed selected-hit behavior |
 | --- | --- |
 | 0: Leaf Slash | Heals up to 4 HP per level, at 85% direct damage. |
-| 1: Vine Whip | Heals up to 2 HP per level and creates a shared +20% next-hit opening. |
+| 1: Vine Whip | Heals up to 2 HP per level, creates a shared +20% next-hit opening and plants roots for 3 selected party hits at 3 power each. |
 | 2: Forest Tempest | Heals up to 2 HP per level, or 6 when consuming an existing opening. |
-| 3: Umbral Briarfall | Heals up to 8 HP per level; keeps charge and wrong-answer risk. |
+| 3: Umbral Briarfall | Heals up to 8 HP per level. Harvests roots for 6 power per remaining hit instead of ticking. |
 
 Healing goes to the physical acting slot, never the inactive partner. Popups
 show actual recovery after the HP cap, and full HP does not emit a heal popup.
@@ -81,7 +94,7 @@ Opening healing forecasts already include the multiplier when ready.
 | Tiger slot | Landed selected-hit behavior |
 | --- | --- |
 | 0: Crystal Shot | Sets/preserves frost without shattering or rolling freeze. |
-| 1: Frost Mirror | Spends frost for one guaranteed frozen turn, with no shatter damage. No frost means a normal hit. |
+| 1: Frost Mirror | Spends frost for one guaranteed frozen turn and 1 extra energy, with no shatter damage. No frost means a normal hit. |
 | 2: Glacial Claw | Spends frost for 1.5x normal shatter damage/cap and breaks 2 ward layers. Does not freeze. |
 | 3: Permafrost Judgment | Spends frost for normal shatter plus guaranteed freeze. Without frost, retains the existing risky freeze chance. |
 
@@ -90,14 +103,27 @@ Thus repeated Mirror cannot indefinitely lock an enemy; another setup hit is
 needed. A defeated enemy receives neither a new mark nor control. Other selected
 party attacks can consume frost for the legacy shatter bonus. Automatic support
 neither builds nor consumes frost/openings. Misses and wrong answers grant no
-healing/control and retain these states. PvP continues through its original rules.
+healing/control and retain these states.
+
+## Light Lion and Steel Wolf
+
+Slot 0 sets the corresponding mark. The next landed slot 1-3 of that
+family consumes it; partners of another family preserve it. Lion slots 1
+and 3 also cleanse curse without requiring a mark.
+
+| Slot | Lion with seal | Wolf in stance |
+| --- | --- | --- |
+| 1 | Guard: reduce damage by 40%. | Riposte: reduce damage by 30% and counter for 14 power. |
+| 2 | +14 power. | +14 power and break 2 ward layers. |
+| 3 | +18 power and guard. | +20 power and riposte. |
 
 ## Dark Dragon Ward
 
 - Replaces random full blocks with visible, deterministic layers.
 - Begins with 2 layers. From phase two (60% HP), reforms with 3 layers.
 - Any correctly answered landed move breaks 1 layer; Flame Rush, full-tide
-  Tsunami, Chain spending at least 2 charge and frost-consuming Glacial Claw break 2.
+  Tsunami, Chain spending at least 2 charge, frost-consuming Glacial Claw
+  and Wolf slot 2 in stance break 2.
 - Shielded selected hits still deal 60% of their otherwise applicable damage.
 - The breaking hit remains shielded. The next selected hit gets a 1.35 multiplier
   instead of 0.6, then reforms the ward using the post-hit HP phase.
@@ -110,8 +136,9 @@ healing/control and retain these states. PvP continues through its original rule
 
 `combatTactics.ts` owns pure rules shared by combat and menu descriptions;
 numeric tuning remains in `balanceConfig.ts`. The reducer owns the transient
-opening and layer counter. New encounters, enemy promotion and run reset clear
-openings. Between-battle saves do not persist these transient fields.
+opening, layer counter and one compact `tactics` value. New encounters,
+enemy promotion and run reset clear marks, roots, responses and openings.
+Between-battle saves do not persist these transient fields.
 
 The existing `shadowShieldCD` field is retained to avoid unnecessary state/API
 churn, but now means remaining layers; zero means an available opening.

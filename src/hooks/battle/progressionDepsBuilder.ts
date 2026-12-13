@@ -29,6 +29,7 @@ type BuildVictoryFlowArgsArgs = {
     BattleFieldSetters,
     | 'setBurnStack'
     | 'setTideStack'
+    | 'setTactics'
     | 'setEnemyExposed'
     | 'setStaticStack'
     | 'setFrozen'
@@ -90,6 +91,7 @@ export function buildVictoryFlowArgs({
     onDropResolved: runtime.onDropResolved,
     setBurnStack: battleFields.setBurnStack,
     setTideStack: battleFields.setTideStack,
+    setTactics: battleFields.setTactics,
     setEnemyExposed: battleFields.setEnemyExposed,
     setStaticStack: battleFields.setStaticStack,
     setFrozen: battleFields.setFrozen,

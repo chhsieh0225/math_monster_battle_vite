@@ -85,6 +85,7 @@ const REQUIRED_STATE_KEYS = [
   'effMsg',
   'burnStack',
   'tideStack',
+  'tactics',
   'enemyExposed',
   'enemyBehavior',
   'enemySkillState',

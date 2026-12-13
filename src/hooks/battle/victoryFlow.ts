@@ -1,3 +1,4 @@
+import { EMPTY_TACTICS, type TacticState } from '../../utils/combatTactics.ts';
 import type { AchievementId } from '../../types/game';
 import { addToCollection, type CollectionAddResult } from '../../utils/collectionStore.ts';
 import { resolveBattleDrop } from '../../utils/dropResolver.ts';
@@ -59,6 +60,7 @@ type RunVictoryFlowArgs = {
   updateEncDefeated: (enemy: EnemyLite) => void;
   setBurnStack: NumberSetter;
   setTideStack: NumberSetter;
+  setTactics: (value: TacticState) => void;
   setEnemyExposed: BoolSetter;
   setStaticStack: NumberSetter;
   setFrozen: BoolSetter;
@@ -109,6 +111,7 @@ export function runVictoryFlow({
   updateEncDefeated,
   setBurnStack,
   setTideStack,
+  setTactics,
   setEnemyExposed,
   setStaticStack,
   setFrozen,
@@ -138,6 +141,7 @@ export function runVictoryFlow({
 
   setBurnStack(0);
   setTideStack(0);
+  setTactics(EMPTY_TACTICS);
   setEnemyExposed(false);
   setStaticStack(0);
   setFrozen(false);

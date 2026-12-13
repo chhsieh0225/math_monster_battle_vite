@@ -1,50 +1,8 @@
 import type { tryHandlePvpAnswer } from './answerFlow.ts';
 import type { tryProcessPvpTextAdvance } from './advanceFlow.ts';
-import type { runEnemyTurn } from './enemyFlow.ts';
 
-type EnemyTurnHandlers = Parameters<typeof runEnemyTurn>[0];
 type PvpAnswerHandlers = Parameters<typeof tryHandlePvpAnswer>[0]['handlers'];
 type PvpTurnStartHandlers = Parameters<typeof tryProcessPvpTextAdvance>[0]['handlers'];
-
-export function createEnemyTurnHandlers(deps: EnemyTurnHandlers): EnemyTurnHandlers {
-  return {
-    sr: deps.sr,
-    pendingTextAdvanceActionRef: deps.pendingTextAdvanceActionRef,
-    isGamePaused: deps.isGamePaused,
-    safeTo: deps.safeTo,
-    rand: deps.rand,
-    randInt: deps.randInt,
-    chance: deps.chance,
-    sfx: deps.sfx,
-    setSealedTurns: deps.setSealedTurns,
-    setSealedMove: deps.setSealedMove,
-    setBossPhase: deps.setBossPhase,
-    setBossTurn: deps.setBossTurn,
-    setBossCharging: deps.setBossCharging,
-    setBText: deps.setBText,
-    setPhase: deps.setPhase,
-    setEAnim: deps.setEAnim,
-    setPAnim: deps.setPAnim,
-    setAtkEffect: deps.setAtkEffect,
-    setPHp: deps.setPHp,
-    setPHpSub: deps.setPHpSub,
-    setSpecDef: deps.setSpecDef,
-    setDefAnim: deps.setDefAnim,
-    setEHp: deps.setEHp,
-    setEHpSub: deps.setEHpSub,
-    setEnemyBehavior: deps.setEnemyBehavior,
-    setEnemySkillState: deps.setEnemySkillState,
-    setEffMsg: deps.setEffMsg,
-    setCursed: deps.setCursed,
-    addD: deps.addD,
-    addP: deps.addP,
-    _endSession: deps._endSession,
-    setScreen: deps.setScreen,
-    handleVictory: deps.handleVictory,
-    handlePlayerPartyKo: deps.handlePlayerPartyKo,
-    t: deps.t,
-  };
-}
 
 export function createPvpAnswerHandlers(deps: PvpAnswerHandlers): PvpAnswerHandlers {
   return {

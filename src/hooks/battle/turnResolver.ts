@@ -1,4 +1,4 @@
-import { PLAYER_MAX_HP } from '../../data/constants.ts';
+import { PLAYER_MAX_HP, ULTIMATE_COST } from '../../data/constants.ts';
 import { BOSS_IDS } from '../../data/monsterConfigs.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import { PVP_BALANCE } from '../../data/pvpBalance.ts';
@@ -13,9 +13,9 @@ import {
 } from '../../utils/damageCalc.ts';
 import type { BossTactic } from '../../types/battle';
 import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
-import { getFireTactic, planFireTactic, planElementTactic, planNatureTactic, getShadowWard, getShadowWardMax, hitShadowWard } from '../../utils/combatTactics.ts';
+import { planMoveTactics, getShadowWard, getShadowWardMax, hitShadowWard, type TacticState, type ResponseKind } from '../../utils/combatTactics.ts';
 import { canVaryPersonalityMoves, createEnemyBehaviorState, personalityMoveKey, planPersonalityHit, type EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
-import { createEnemySkillState, getEnemySkill, canDisruptEnemySkill, resolveEnemySkillImpact, type EnemySkill, type EnemySkillState } from '../../data/enemySkills.ts';
+import { createEnemySkillState, getEnemySkill, canDisruptEnemySkill, resolveEnemySkillImpact, enemySkillHealing, type EnemySkill, type EnemySkillState } from '../../data/enemySkills.ts';
 import { canChooseBossTactic, getBossTacticProfile, computeBossPhase, decideBossTurnEvent } from '../../utils/turnFlow.ts';
 import { random as prngRandom } from '../../utils/prng.ts';
 import { getBattlefieldState, battlefieldSafeMove, battlefieldResponse, type BattlefieldState } from '../../data/battlefields.ts';
@@ -405,23 +405,37 @@ export function resolveEnemyAssistStrike({
   };
 }
 
+export function resolveResponse(response: ResponseKind | null | undefined, damage: number, hp: number, enemyId?: string) {
+  if (!response || damage <= 0) return { damage, counter: 0, response: null };
+  const rule = BALANCE_CONFIG.tactics.response[response];
+  const reduced = Math.max(1, Math.round(damage * (1 - rule.reduction)));
+  const counter = hp > reduced ? applyBossDamageReduction(rule.counter, enemyId) : 0;
+  return { damage: reduced, counter, response };
+}
+
 export function planEnemyImpact(input: EnemyPrimaryStrikeParams & {
+  response?: ResponseKind | null;
   enemy: EntityLike; action: EnemySkill; disrupted: boolean; targetHp: number; personalityScale: number;
 }) {
   const { enemy, action, disrupted, enemyHp, targetHp, starterType, chance, personalityScale } = input;
   const strike = resolveEnemyPrimaryStrike(input);
   const { player, enemy: traits } = TRAIT_BALANCE;
   const raw = Math.max(0, Math.round(strike.dmg * personalityScale));
-  const damage = starterType === 'steel' && raw > 0 ? Math.min(raw, Math.max(1, Math.round(raw * player.steelWallDamageScale))) : raw;
-  const impact = BOSS_IDS.has(enemy.id ?? '') ? { damage, heal: 0 }
-    : resolveEnemySkillImpact(action, disrupted, damage, targetHp, enemyHp, enemy.maxHp ?? 0);
-  const alive = targetHp > impact.damage;
-  const counter = alive && starterType === 'steel' && chance(player.steelCounterChance)
-    ? applyBossDamageReduction(Math.min(Math.round(impact.damage * player.steelCounterScale),
-      Math.round(player.steelCounterCap) || Infinity), enemy.id) : 0;
-  const survives = alive && enemyHp + impact.heal > counter;
+  const wall = starterType === 'steel' && raw > 0 ? Math.max(1, Math.round(raw * player.steelWallDamageScale)) : raw;
+  const boss = BOSS_IDS.has(enemy.id ?? '');
+  const impact = boss ? { damage: wall, heal: 0 }
+    : resolveEnemySkillImpact(action, disrupted, wall, targetHp, enemyHp, enemy.maxHp ?? 0);
+  const { damage, response, counter: guaranteed } = resolveResponse(input.response, impact.damage, targetHp, enemy.id);
+  const heal = !boss && damage < impact.damage
+    ? enemySkillHealing(action, disrupted, damage, targetHp, enemyHp, enemy.maxHp ?? 0) : impact.heal;
+  const alive = targetHp > damage;
+  // A readied riposte replaces the passive roll, never a second counter.
+  const counter = !guaranteed && alive && starterType === 'steel' && chance(player.steelCounterChance)
+    ? applyBossDamageReduction(Math.min(Math.round(damage * player.steelCounterScale),
+      Math.round(player.steelCounterCap) || Infinity), enemy.id) : guaranteed;
+  const survives = alive && enemyHp + heal > counter;
   return {
-    ...strike, ...impact, steelWall: damage < raw, counter,
+    ...strike, damage, heal, response, steelWall: wall < raw, counter,
     curse: survives && strike.trait === 'curse' && chance(traits.curseApplyChance),
     swift: survives && strike.trait === 'swift' && chance(traits.swiftExtraAttackChance),
   };
@@ -446,8 +460,7 @@ export function resolvePlayerStrike({
   challengeDamageMult = 1,
   challengeComboMult = 1,
   chance = null,
-}: PlayerStrikeParams): PlayerStrikeResult {
-  const preview = previewMove(move, enemy ?? null, moveIdx, moveLvl, hits);
+}: PlayerStrikeParams, preview = previewMove(move, enemy ?? null, moveIdx, moveLvl, hits)): PlayerStrikeResult {
   const { pow, eff, attackType } = preview;
 
   let dmg = calcAttackDamage({
@@ -533,6 +546,7 @@ type PlayerImpactInput = PlayerStrikeParams & {
     shadowShieldCD: number; furyRegenUsed: boolean; burnStack: number; tideStack?: number;
     staticStack: number; shattered: boolean; enemyExposed?: boolean; sealedMove?: number; charge?: number;
     enemyBehavior?: EnemyBehaviorState; enemySkillState?: EnemySkillState;
+    tactics?: TacticState;
     q: { bossTactic?: BossTactic } | null;
   };
 };
@@ -540,7 +554,9 @@ type PlayerImpactInput = PlayerStrikeParams & {
 /** Compute once, before windup. No timers, UI writes, sound or mutation of the battle snapshot. */
 export function planPlayerImpact(input: PlayerImpactInput) {
   const { state: s, move, enemy, starter, chance } = input;
-  const strike = resolvePlayerStrike(input);
+  const preview = previewMove(move, enemy, input.moveIdx, input.moveLvl, input.hits);
+  const link = planMoveTactics(starter.id, input.moveIdx, preview.hitLevel, s);
+  const strike = resolvePlayerStrike(link.cleanse ? { ...input, cursed: false } : input, preview);
   const { hitLevel } = strike.preview;
   const { player, boss } = TRAIT_BALANCE;
   if (enemy.trait === 'phantom' && chance(player.phantomDodgeChance)) {
@@ -553,12 +569,12 @@ export function planPlayerImpact(input: PlayerImpactInput) {
   // A charge may be cancelled mid-flight. Both variants share the same rolls.
   let freezeResult: boolean | undefined;
   const freezeRoll = () => freezeResult ??= chance(freezeChance(hitLevel, starter.type === 'ice' && move.risky));
-  const normal = resolvePlayerContact(input, strike, parried, false, freezeRoll);
-  return { strike, normal, charged: wasBossCharging ? resolvePlayerContact(input, strike, parried, true, freezeRoll) : null,
+  const normal = resolvePlayerContact(input, strike, link, parried, false, freezeRoll);
+  return { strike, normal, charged: wasBossCharging ? resolvePlayerContact(input, strike, link, parried, true, freezeRoll) : null,
     outcome: strike.isCrit ? 'critical' as const : 'hit' as const };
 }
 
-function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResult, parried: boolean,
+function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResult, link: ReturnType<typeof planMoveTactics>, parried: boolean,
   wasBossCharging: boolean, freezeRoll: () => boolean) {
   const { state: s, move, enemy, starter, moveIdx, playerHp, attackerMaxHp } = input;
   const { hitLevel } = strike.preview;
@@ -566,12 +582,9 @@ function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResu
   const mode = s.battleMode;
   const profile = getBossTacticProfile(wasBossCharging ? s.q?.bossTactic : undefined);
   const hadOpening = Boolean(s.enemyExposed);
-  const fireTactic = getFireTactic(starter.id, mode, moveIdx);
-  const tactics = planFireTactic(fireTactic, s.burnStack, hadOpening);
-  const elementTactic = planElementTactic(starter.id, mode, moveIdx, s.tideStack, s.staticStack);
-  const nature = planNatureTactic(starter.id, mode, moveIdx, hitLevel, hadOpening, s.shattered);
+  const { fireTactic, fire: tactics, element: elementTactic, nature } = link;
   const scaled = strike.dmg * tactics.damageScale * (elementTactic?.powerScale ?? nature?.powerScale ?? 1);
-  let damage = Math.max(1, Math.round((scaled + tactics.bonusDamage + (elementTactic?.bonusDamage ?? 0)) * profile.damageScale));
+  let damage = Math.max(1, Math.round((scaled + link.bonusDamage) * profile.damageScale));
 
   const ward = getShadowWard(enemy.id, mode, s.shadowShieldCD, s.eHp, enemy.maxHp);
   if (ward) damage = Math.max(1, Math.round(damage * ward.damageScale));
@@ -581,7 +594,7 @@ function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResu
   const personalityHit = planPersonalityHit({
     enemy, hp: s.eHp, state: behavior.main, battleMode: mode,
     moveKey: personalityMoveKey(starter, moveIdx), moveName: move.name,
-    canVary: canVaryPersonalityMoves(starter.moves, s.sealedMove, (s.charge ?? 0) >= 3),
+    canVary: canVaryPersonalityMoves(starter.moves, s.sealedMove, (s.charge ?? 0) >= ULTIMATE_COST),
   });
   if (personalityHit) damage = Math.max(1, Math.round(damage * personalityHit.damageScale));
 
@@ -604,11 +617,13 @@ function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResu
   const burnDmg = starter.type === 'fire' && afterHp > 0 && burn
     ? applyBossDamageReduction(burn * player.burnPerStackDamage, enemy.id) : 0;
   afterHp = Math.max(0, afterHp - burnDmg);
+  const rootDmg = afterHp > 0 ? applyBossDamageReduction(link.rootDamage, enemy.id) : 0;
+  afterHp = Math.max(0, afterHp - rootDmg);
 
   const missing = playerHp > 0 ? Math.max(0, attackerMaxHp - playerHp) : 0;
   const fieldHeal = Math.min(missing, fieldHit.heal);
-  const innateHeal = starter.type === 'grass'
-    ? Math.min(missing - fieldHeal, nature?.heal ?? player.grassHealPerMoveLevel * hitLevel) : 0;
+  const innateHeal = Math.min(missing - fieldHeal, starter.type === 'grass'
+    ? nature?.heal ?? player.grassHealPerMoveLevel * hitLevel : link.tideHeal);
   const ice = starter.type === 'ice';
   const willFreeze = afterHp > 0 && (ice || starter.type === 'water') && Boolean(
     elementTactic?.guaranteedFreeze || nature?.guaranteedFreeze
@@ -626,13 +641,13 @@ function resolvePlayerContact(input: PlayerImpactInput, strike: PlayerStrikeResu
     ? Math.min(enemy.maxHp - afterHp, Math.round(enemy.maxHp * boss.furyRegenHealRatio)) : 0;
   afterHp += furyHeal;
   const nextWard = ward?.open ? getShadowWardMax(afterHp, enemy.maxHp)
-    : ward ? hitShadowWard(ward, elementTactic?.wardBreak ?? nature?.wardBreak ?? tactics.wardBreak) : null;
+    : ward ? hitShadowWard(ward, link.wardBreak) : null;
   const counterDmg = wasBossCharging && profile.counterRatio > 0 && fieldHit.damage > 0
     ? Math.max(1, Math.round(fieldHit.damage * profile.counterRatio)) : 0;
   const reflectDmg = enemy.trait === 'counter' && afterHp > 0 ? Math.round(strike.dmg * player.counterReflectRatio) : 0;
 
   return {
-    wasBossCharging, counterDmg, reflectDmg, fireTactic, tactics, elementTactic, nature, hadOpening,
+    wasBossCharging, counterDmg, reflectDmg, link, rootDmg, hadOpening,
     ward, nextWard, parried, personalityHit, behavior, field, fieldHit, fieldHeal, innateHeal,
     prepared, skillState, shatterDmg, burn, burnDmg, staticDmg, nextStatic: staticDmg > 0 ? 0 : staticStack,
     willFreeze, markFrost: afterHp > 0 && Boolean(nature?.nextShattered || (willFreeze && ice && nature?.kind !== 'tiger')),

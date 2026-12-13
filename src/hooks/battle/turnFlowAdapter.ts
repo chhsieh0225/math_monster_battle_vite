@@ -1,4 +1,4 @@
-import { runEnemyTurnController } from './enemyTurnController.ts';
+import { runEnemyTurn } from './enemyFlow.ts';
 import { runSelectMoveFlow } from './selectMoveFlow.ts';
 import {
   buildEnemyTurnArgs,
@@ -25,13 +25,13 @@ export function runBattleSelectMove({
 type RunBattleEnemyTurnArgs = {
   enemyTurnInput: BuildEnemyTurnArgsInput;
   buildEnemyTurnArgsFn?: typeof buildEnemyTurnArgs;
-  runEnemyTurnControllerFn?: typeof runEnemyTurnController;
+  runEnemyTurnFn?: typeof runEnemyTurn;
 };
 
 export function runBattleEnemyTurn({
   enemyTurnInput,
   buildEnemyTurnArgsFn = buildEnemyTurnArgs,
-  runEnemyTurnControllerFn = runEnemyTurnController,
+  runEnemyTurnFn = runEnemyTurn,
 }: RunBattleEnemyTurnArgs): void {
-  runEnemyTurnControllerFn(buildEnemyTurnArgsFn(enemyTurnInput));
+  runEnemyTurnFn(buildEnemyTurnArgsFn(enemyTurnInput));
 }

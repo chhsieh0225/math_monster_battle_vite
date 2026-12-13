@@ -64,7 +64,7 @@ export default function HowToPlayScreen({ onBack }: HowToPlayScreenProps) {
 
   const goalTips = [
     t('howto.goal.1', 'Answer math questions to attack and clear all enemies.'),
-    t('howto.goal.2', 'Three correct answers in a row charge your ultimate move.'),
+    t('howto.goal.2', 'Build 3 energy to unlock your ultimate.'),
     t('howto.goal.3', 'Wrong answers are okay. Keep your streak and rhythm steady.'),
   ];
   const battleFlowTips = [
@@ -303,12 +303,12 @@ export default function HowToPlayScreen({ onBack }: HowToPlayScreenProps) {
       </section>
 
       <section className="howto-card">
-        <h2 className="howto-card-title">💥 {t('howto.section.ultimate', 'Ultimate (idx3)')}</h2>
+        <h2 className="howto-card-title">💥 {t('howto.section.ultimate', 'Ultimate moves')}</h2>
         <ul className="howto-list">
-          <li>{t('howto.ultimate.1', 'Ultimate is skill ID4 (idx3).')}</li>
-          <li>{t('howto.ultimate.2', 'Requires 3 charge stacks to unlock (single/co-op/PvP all apply).')}</li>
-          <li>{t('howto.ultimate.3', 'It has highest base power/cap and often includes dual-type damage behavior.')}</li>
-          <li>{t('howto.ultimate.4', 'Most ultimates are risky: wrong answers may trigger self-damage.')}</li>
+          <li>{t('howto.ultimate.1')}</li>
+          <li>{t('howto.ultimate.2')}</li>
+          <li>{t('howto.ultimate.3')}</li>
+          <li>{t('howto.ultimate.4')}</li>
         </ul>
       </section>
 

@@ -7,6 +7,7 @@ import type {
   StarterId,
 } from './game';
 import type { EnemyPersonality, EnemyBehaviorState } from '../data/enemyPersonalities';
+import type { TacticState } from '../utils/combatTactics';
 import type { LearningQuestionMeta } from '../utils/learningProgress';
 import type { AttackImpactEvent } from '../utils/effectTiming';
 import type { ExpeditionRun } from '../utils/expeditionRun';
@@ -332,6 +333,7 @@ export type UseBattleState = {
   effMsg: EffectMsgVm | null;
   burnStack: number;
   tideStack: number;
+  tactics: TacticState;
   enemyExposed: boolean;
   enemyBehavior: EnemyBehaviorState;
   enemySkillState: EnemySkillState;

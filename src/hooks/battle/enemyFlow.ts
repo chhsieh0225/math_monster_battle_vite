@@ -1,6 +1,6 @@
 import { createEnemySkillState, getEnemySkill, enemySkillNameKey, resolveEnemySkillImpact, type EnemySkill, type EnemySkillState } from '../../data/enemySkills.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
-import { getBossSealPool } from '../../utils/combatTactics.ts';
+import { getBossSealPool, type ResponseKind, type TacticState } from '../../utils/combatTactics.ts';
 import type { AttackEffectVm, BattleAnimationSetter } from '../../types/battle';
 import { createAttackImpact, getSignatureCastAnimation } from '../../utils/effectTiming.ts';
 import { getEnemySkillEffect } from '../../utils/skillPresentation.ts';
@@ -18,6 +18,7 @@ import {
   resolveBossTurnState,
   resolveEnemyAssistStrike,
   planEnemyImpact,
+  resolveResponse,
 } from './turnResolver.ts';
 
 type TranslatorParams = Record<string, string | number>;
@@ -63,6 +64,7 @@ type BattleRuntimeState = {
   eHp: number;
   eHpSub?: number;
   specDef: boolean;
+  tactics?: TacticState;
   bossTurn: number;
   bossCharging: boolean;
   sealedMove: number;
@@ -130,6 +132,7 @@ type RunEnemyTurnArgs = {
   setPHp: NumberSetter;
   setPHpSub: NumberSetter;
   setSpecDef: BoolSetter;
+  setTactics: (value: TacticState) => void;
   setDefAnim: DefAnimSetter;
   setEHp: NumberSetter;
   setEHpSub: NumberSetter;
@@ -198,6 +201,7 @@ export function runEnemyTurn({
   setPHp,
   setPHpSub,
   setSpecDef,
+  setTactics,
   setDefAnim,
   setEHp,
   setEHpSub,
@@ -421,6 +425,32 @@ export function runEnemyTurn({
     return true;
   };
 
+  // A response belongs to the party and triggers once, on a primary hit (not poison or assists).
+  function settleResponse(response: ResponseKind | null, counter: number, target: TargetSlot): boolean {
+    const { tactics } = sr.current;
+    if (response && tactics) {
+      const next = { ...tactics, response: null };
+      sr.current = { ...sr.current, tactics: next };
+      setTactics(next);
+      const point = target === 'sub' ? fxt().playerSub : fxt().playerMain;
+      addD(tr(t, `battle.tactics.response.${response}`, response), point.x, point.y - 26, '#fde68a');
+    }
+    if (!counter) return false;
+    const remaining = Math.max(0, sr.current.eHp - counter);
+    sr.current = { ...sr.current, eHp: remaining };
+    setEHp(remaining);
+    const tide = response === 'tide';
+    addD(`${tide ? '🌊' : '⚙️'}-${counter}`, fxt().enemyMain.x, fxt().enemyMain.y, tide ? '#7dd3fc' : '#cbd5e1');
+    sfx.play('specDef');
+    if (!response) {
+      setEffMsg({ text: tr(t, 'battle.effect.steelCounter', 'Steel Counter!'), color: '#94a3b8' });
+      safeToIfBattleActive(() => setEffMsg(null), 1500);
+    }
+    if (remaining > 0) return false;
+    safeToIfBattleActive(() => handleVictory(tr(t, 'battle.victory.verb.riposte', 'was defeated by a counter')), 800);
+    return true;
+  }
+
   function doEnemyAttack(bp: number): void {
     const s = sr.current;
     if (!s.enemy || !s.starter) return;
@@ -430,6 +460,7 @@ export function runEnemyTurn({
     const personality = planPersonality('main');
     const blocked = target === 'main' && s.specDef;
     const impactPlan = blocked ? null : planEnemyImpact({
+      response: s.tactics?.response,
       enemy: s.enemy, enemyHp: s.eHp, starterType: defenderType, bossPhase: bp, random: rand, chance,
       action, disrupted, targetHp: target === 'sub' ? s.pHpSub : s.pHp, personalityScale: personality?.damageScale ?? 1,
     });
@@ -573,6 +604,7 @@ export function runEnemyTurn({
         sfx.play('playerHit');
         const impact = target === 'sub' ? fxt().playerSub : fxt().playerMain;
         addP('enemy', impact.x + 20, impact.y + 20, 4);
+        if (settleResponse(impactPlan.response, counterDmg, target)) return;
         if (isCrit) {
           setEffMsg({ text: tr(t, 'battle.enemy.effect.crit', '🔥 Critical!'), color: '#ff6b00' });
           safeToIfBattleActive(() => setEffMsg(null), 1500);
@@ -599,20 +631,6 @@ export function runEnemyTurn({
             }
           }, 800);
           return;
-        }
-
-        if (counterDmg > 0) {
-          const enemyHpAfterCounter = Math.max(0, sr.current.eHp - counterDmg);
-          sr.current = { ...sr.current, eHp: enemyHpAfterCounter };
-          setEHp(enemyHpAfterCounter);
-          addD(`⚙️-${counterDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#94a3b8');
-          setEffMsg({ text: tr(t, 'battle.effect.steelCounter', '⚙️ Steel Counter!'), color: '#94a3b8' });
-          safeToIfBattleActive(() => setEffMsg(null), 1500);
-          sfx.play('specDef');
-          if (enemyHpAfterCounter <= 0) {
-            safeToIfBattleActive(() => handleVictory(tr(t, 'battle.victory.verb.steelCounter', 'was defeated by steel counter')), 800);
-            return;
-          }
         }
 
         if (trait === 'tenacity' && action.kind !== 'mend' && action.kind !== 'drain') {
@@ -763,8 +781,9 @@ export function runEnemyTurn({
       const move = skillName(action);
       const releaseScale = s.enemy.id === 'boss_sword_god'
         ? TRAIT_BALANCE.boss.swordGodReleaseScale : TRAIT_BALANCE.boss.releaseAttackScale;
-      const bigDmg = Math.round((s.enemy.atk || 0) * releaseScale);
       const target = resolvePlayerTarget(s);
+      const { damage: bigDmg, response, counter } = resolveResponse(s.tactics?.response,
+        Math.round((s.enemy.atk || 0) * releaseScale), target === 'sub' ? s.pHpSub : s.pHp, s.enemy.id);
       setBText(tr(t, 'battle.boss.release', '{name} unleashes {move}!', { name: bossName, move }));
       sfx.play('bossBoom');
       setPhase('enemyAtk');
@@ -789,6 +808,7 @@ export function runEnemyTurn({
           });
           const impact = target === 'sub' ? fxt().playerSub : fxt().playerMain;
           addP('enemy', impact.x + 20, impact.y + 20, 6);
+          if (settleResponse(response, counter, target)) return;
           if (nh <= 0) {
             safeToIfBattleActive(() => {
               if (handlePlayerPartyKo) {

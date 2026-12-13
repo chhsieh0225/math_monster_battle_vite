@@ -67,7 +67,7 @@ test('buildPlayerAnswerHandlerDeps maps battle/ui/runtime/callback sources corre
   const battleFields = makeFnMap([
     'setTC', 'setTW', 'setStreak', 'setPassiveCount', 'setCharge', 'setMaxStreak',
     'setSpecDef', 'setMLvls', 'setMLvlUp', 'setMHits', 'setBossCharging',
-    'setBurnStack', 'setTideStack', 'setEnemyExposed', 'setPHp', 'setPHpSub', 'setFrozen', 'setShattered',
+    'setBurnStack', 'setTideStack', 'setTactics', 'setEnemyExposed', 'setPHp', 'setPHpSub', 'setFrozen', 'setShattered',
     'setStaticStack', 'setEHp', 'setCursed', 'setShadowShieldCD', 'setFuryRegenUsed',
     'setConsecutiveWrong', 'setEnemyBehavior', 'setEnemySkillState',
   ]);
@@ -94,6 +94,7 @@ test('buildPlayerAnswerHandlerDeps maps battle/ui/runtime/callback sources corre
   assert.equal(deps.setTW, battleFields.setTW);
   assert.equal(deps.setShattered, battleFields.setShattered);
   assert.equal(deps.setTideStack, battleFields.setTideStack);
+  assert.equal(deps.setTactics, battleFields.setTactics);
   assert.equal(deps.setEnemyExposed, battleFields.setEnemyExposed);
   assert.equal(deps.setEnemyBehavior, battleFields.setEnemyBehavior);
   assert.equal(deps.setEnemySkillState, battleFields.setEnemySkillState);

@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { battleReducer, createInitialBattleState } from './battleReducer.ts';
 
+test('a new target clears all tactic links without losing earned energy between rounds', () => {
+  const state = { ...createInitialBattleState(), enemySub: { id: 'slime', maxHp: 80 }, charge: 2,
+    tactics: { roots: 3, stance: true, seal: true, response: 'aegis' } };
+  for (const type of ['start_battle', 'promote_enemy_sub', 'reset_run']) {
+    const next = battleReducer(state, { type });
+    assert.deepEqual(next.tactics, createInitialBattleState().tactics);
+    assert.equal(next.charge, type === 'reset_run' ? 0 : 2);
+  }
+});
+
 test('skill cycles reset per encounter and a promoted reserve keeps its own action index', () => {
   const state = createInitialBattleState();
   state.enemySkillState.main = { turn: 3, disrupted: true };

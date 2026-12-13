@@ -1,5 +1,6 @@
 import { enemySkillNameKey, type EnemySkillState } from '../../data/enemySkills.ts';
 import { MAX_MOVE_LVL } from '../../data/constants.ts';
+import { EMPTY_TACTICS, nextCharge, type TacticState } from '../../utils/combatTactics.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import type { EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp, getStarterStageIdx } from '../../utils/playerHp.ts';
@@ -96,6 +97,7 @@ type BattleRuntimeState = {
   eHp: number;
   burnStack: number;
   tideStack?: number;
+  tactics?: TacticState;
   enemyExposed?: boolean;
   enemyBehavior?: EnemyBehaviorState;
   enemySkillState?: EnemySkillState;
@@ -175,6 +177,7 @@ type RunPlayerAnswerArgs = {
   setBossCharging: BoolSetter;
   setBurnStack: NumberSetter;
   setTideStack: NumberSetter;
+  setTactics: (value: TacticState) => void;
   setEnemyExposed: BoolSetter;
   setEnemyBehavior: (value: EnemyBehaviorState) => void;
   setEnemySkillState: (value: EnemySkillState) => void;
@@ -367,6 +370,7 @@ export function runPlayerAnswer({
   setBossCharging,
   setBurnStack,
   setTideStack,
+  setTactics,
   setEnemyExposed,
   setEnemyBehavior,
   setEnemySkillState,
@@ -478,7 +482,8 @@ export function runPlayerAnswer({
     const ns = s.streak + 1;
     sfx.play('correct');
     setStreak(ns);
-    setCharge((c) => Math.min(c + 1, 3));
+    const answerCharge = nextCharge(s.charge ?? 0, Boolean(move.risky), moveIdx === 0);
+    setCharge(answerCharge);
     if (ns > s.maxStreak) setMaxStreak(ns);
 
     if (typeof setConsecutiveWrong === 'function') {
@@ -569,7 +574,7 @@ export function runPlayerAnswer({
             return;
           }
 
-          if (wasCursed) setCursed(false);
+          if (s.cursed) setCursed(false);
 
           let impactSound = 'hit';
           if (isCrit) {
@@ -596,11 +601,25 @@ export function runPlayerAnswer({
           }
 
           const {
-            wasBossCharging, counterDmg, reflectDmg, fireTactic, tactics, elementTactic, nature, hadOpening,
+            wasBossCharging, counterDmg, reflectDmg, link, rootDmg, hadOpening,
             ward, nextWard, parried, personalityHit, behavior, field, fieldHit, fieldHeal, innateHeal,
             prepared, skillState, shatterDmg, burn, burnDmg, staticDmg, nextStatic,
             willFreeze, markFrost, furyHeal, afterHp,
           } = (sr.current.bossCharging && plan.charged) || plan.normal;
+          const { fireTactic, fire: tactics, element: elementTactic, nature } = link;
+          const previous = s.tactics ?? EMPTY_TACTICS;
+          const next = afterHp > 0 ? link.next : EMPTY_TACTICS;
+          if (previous.roots !== next.roots || previous.seal !== next.seal
+            || previous.stance !== next.stance || previous.response !== next.response) {
+            sr.current = { ...sr.current, tactics: next };
+            setTactics(next);
+          }
+          if (link.quickCharge) setCharge(nextCharge(answerCharge, false, false));
+          if (rootDmg) safeToIfBattleActive(() => addD(`🌱-${rootDmg}`, fxt().enemyMain.x, fxt().enemyMain.y, '#86efac'), 370);
+          if (link.cleanse && s.cursed) {
+            const actor = isSubAttacker ? fxt().playerSub : fxt().playerMain;
+            addD(tr(t, 'battle.tactics.cleanse', 'Cleansed'), actor.x, actor.y, '#fef08a');
+          }
           const appliedHitDmg = fieldHit.damage;
           const healedAtContact = fieldHeal + innateHeal;
           if (wasBossCharging) {

@@ -111,6 +111,7 @@ const BATTLE_STATE_RENDER_KEYS = [
   'effMsg',
   'burnStack',
   'tideStack',
+  'tactics',
   'enemyExposed',
   'enemyBehavior',
   'enemySkillState',
@@ -1116,8 +1117,7 @@ function BattleScreenComponent({
             pvpActiveCombo={pvpActiveCombo}
             pvpActiveSpecDefReady={pvpActiveSpecDefReady}
             pvpComboTrigger={pvpComboTrigger}
-            chargeReadyDisplay={chargeReadyDisplay}
-            chargeReady={S.chargeReady}
+            chargeDisplay={chargeDisplay}
             sealedTurns={S.sealedTurns}
             moveRuntime={moveRuntime}
             playerGrade={S.playerGrade}
@@ -1129,6 +1129,8 @@ function BattleScreenComponent({
             shadowWard={getShadowWard(S.enemy?.id, S.battleMode, S.shadowShieldCD, S.eHp, S.enemy?.maxHp ?? 0)}
             burnStack={S.burnStack}
             tideStack={S.tideStack}
+            tactics={S.tactics}
+            cursed={S.cursed}
             staticStack={S.staticStack}
             enemyExposed={S.enemyExposed}
             shattered={S.shattered}

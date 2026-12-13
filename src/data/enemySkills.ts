@@ -95,10 +95,14 @@ export function canDisruptEnemySkill(enemy: EnemySkillActor, state: EnemySkillSl
 
 export function resolveEnemySkillImpact(action: EnemySkill, disrupted: boolean, baseDamage: number, targetHp: number, hp: number, maxHp: number) {
   const damage = Math.max(0, Math.round(baseDamage * action.power * (disrupted ? ENEMY_SKILL_DISRUPT_SCALE : 1)));
+  return { damage, heal: enemySkillHealing(action, disrupted, damage, targetHp, hp, maxHp) };
+}
+
+export function enemySkillHealing(action: EnemySkill, disrupted: boolean, damage: number, targetHp: number, hp: number, maxHp: number) {
   const dealt = Math.max(0, Math.min(targetHp, damage));
   const recovery = disrupted || dealt === 0 || hp <= 0 ? 0 : action.kind === 'drain'
     ? Math.min(Math.round(dealt * .35), Math.round(maxHp * .04)) : action.kind === 'mend' ? Math.round(maxHp * .04) : 0;
-  return { damage, heal: Math.max(0, Math.min(recovery, maxHp - hp)) };
+  return Math.max(0, Math.min(recovery, maxHp - hp));
 }
 
 export const ENEMY_SKILL_NAMES = [BASIC, ...Object.values(ENEMY_SKILLS).flat(), ...Object.values(BOSS_SKILLS).flat(), ...Object.values(WILD_SKILLS).flat()];

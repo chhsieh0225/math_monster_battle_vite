@@ -7,6 +7,7 @@ import { applyBossDamageReduction } from '../../utils/bossDamage.ts';
 import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import { withRandomSource } from '../../utils/prng.ts';
 import { STARTERS } from '../../data/starters.ts';
+import { EMPTY_TACTICS } from '../../utils/combatTactics.ts';
 import { createEnemyBehaviorState } from '../../data/enemyPersonalities.ts';
 import { getLevelMaxHp } from '../../utils/playerHp.ts';
 
@@ -431,7 +432,7 @@ function createTestContext(stateOverrides = {}) {
   const tw = createNumberSetter(0);
   const streak = createNumberSetter(state.streak, (value) => { state.streak = value; });
   const passive = createNumberSetter(state.passiveCount, (value) => { state.passiveCount = value; });
-  const charge = createNumberSetter(0);
+  const charge = createNumberSetter(state.charge ?? 0, value => { state.charge = value; });
   const maxStreak = createNumberSetter(state.maxStreak, (value) => { state.maxStreak = value; });
   const pHp = createNumberSetter(state.pHp, (value) => { state.pHp = value; });
   const pHpSub = createNumberSetter(state.pHpSub, (value) => { state.pHpSub = value; });
@@ -469,6 +470,7 @@ function createTestContext(stateOverrides = {}) {
     setShadowShieldCD: (value) => { state.shadowShieldCD = value; },
     setBurnStack: burn.setter,
     setTideStack: (value) => { state.tideStack = value; },
+    setTactics: value => { state.tactics = value; },
     setEnemyExposed: (value) => { state.enemyExposed = value; },
     setEnemyBehavior: (value) => { state.enemyBehavior = value; },
     setEnemySkillState: (value) => { state.enemySkillState = value; },
@@ -483,7 +485,7 @@ function createTestContext(stateOverrides = {}) {
     doEnemyTurn: () => { calls.doEnemyTurn += 1; },
     handleVictory: (reason) => { calls.handleVictory.push(reason || null); },
     handleFreeze: () => { calls.handleFreeze += 1; },
-    setCursed: () => {},
+    setCursed: value => { state.cursed = value; },
     _endSession: (completed, reason) => { calls.endSession.push({ completed, reason }); },
     setScreen: (value) => { calls.screen.push(value); },
     setBText: (value) => { calls.bText.push(value); },
@@ -648,7 +650,7 @@ test('runPlayerAnswer correct path performs attack and continues enemy turn', ()
   assert.deepEqual(calls.fb[0], { correct: true });
   assert.equal(counters.tc.getValue(), 1);
   assert.equal(counters.streak.getValue(), 1);
-  assert.equal(counters.charge.getValue(), 1);
+  assert.equal(counters.charge.getValue(), 2);
   assert.equal(calls.phase.includes('playerAtk'), true);
   assert.equal(calls.sfx.includes('hit'), true);
   assert.equal(calls.sfx.includes('fire'), true);
@@ -999,6 +1001,82 @@ test('an opening hit crossing into phase two reforms the stronger ward immediate
   clock.advance(5000);
   assert.ok(state.eHp <= 300);
   assert.equal(state.shadowShieldCD, 3);
+});
+
+test('all seven starters can build, finish and recharge, never farming energy from an ultimate', () => {
+  for (const { id } of STARTERS) {
+    const setup = elementStrike(id, 0, { charge: 0 });
+    assert.equal(setup.state.charge, 2);
+    const full = elementStrike(id, 1, { charge: setup.state.charge });
+    assert.equal(full.state.charge, 3);
+    const cast = elementStrike(id, 3, { charge: full.state.charge, streak: 5 }, { slot: 'sub' });
+    assert.equal(cast.state.charge, 0);
+    assert.equal(cast.state.streak, 6);
+    assert.equal(elementStrike(id, 2, { charge: cast.state.charge }).state.charge, 1);
+  }
+});
+
+test('missed casts spend energy but not a mark or roots; wrong answers never create a guard', () => {
+  const tactics = { ...EMPTY_TACTICS, seal: true, roots: 2 };
+  for (const correct of [true, false]) {
+    const ctx = elementStrike('lion', 3, { charge: 3, tactics, cursed: true,
+      enemy: { id: 'ghost', trait: 'phantom', maxHp: 2000 } }, { correct, chance: () => true });
+    assert.equal(ctx.state.charge, 0);
+    assert.equal(ctx.state.cursed, true);
+    assert.deepEqual(ctx.state.tactics, tactics);
+  }
+});
+
+test('light purifies before damage, steel pierces only while prepared, partners retain their marks', () => {
+  const seal = elementStrike('lion', 0).state.tactics;
+  const both = elementStrike('wolf', 0, { tactics: seal }, { slot: 'sub' }).state.tactics;
+  assert.ok(both.seal && both.stance);
+  for (const [id, key, other, response, power] of [
+    ['wolf', 'stance', 'seal', 'riposte', 20], ['lion', 'seal', 'stance', 'aegis', 18],
+  ]) {
+    for (const slot of ['main', 'sub']) for (const index of [1, 2, 3]) {
+      const state = { charge: 3, tactics: both };
+      const ctx = elementStrike(id, index, state, { slot });
+      const bare = elementStrike(id, index, { charge: 3 }, { slot });
+      assert.equal(ctx.state.tactics[other], true);
+      assert.equal(ctx.state.tactics[key], false);
+      assert.equal(ctx.state.tactics.response, index === 2 ? null : response);
+      assert.equal(bare.state.eHp - ctx.state.eHp, [0, 0, 14, power][index]);
+      const cursed = elementStrike(id, index, { ...state, cursed: true }, { slot });
+      assert.equal(cursed.state.eHp === ctx.state.eHp, id === 'lion' && index !== 2);
+      assert.equal(cursed.state.cursed, false);
+    }
+  }
+  const boss = { id: 'boss', mType: 'dark', maxHp: 2000 };
+  assert.equal(elementStrike('wolf', 2, { tactics: both, enemy: boss }).state.shadowShieldCD, 0);
+  assert.equal(elementStrike('wolf', 2, { enemy: boss }).state.shadowShieldCD, 1);
+});
+
+test('roots reward chosen party hits, can be refreshed or harvested but cannot double tick', () => {
+  const plant = elementStrike('grass', 1).state.tactics;
+  assert.equal(plant.roots, 3);
+  const partner = elementStrike('fire', 0, { tactics: plant }, { slot: 'sub' });
+  assert.equal(partner.state.tactics.roots, 2);
+  assert.equal(elementStrike('fire', 0).state.eHp - partner.state.eHp, 3);
+  const tactics = partner.state.tactics;
+  assert.equal(elementStrike('grass', 1, { tactics }).state.tactics.roots, 3);
+  const harvest = elementStrike('grass', 3, { tactics, charge: 3 });
+  assert.equal(harvest.state.tactics.roots, 0);
+  assert.equal(elementStrike('grass', 3, { charge: 3 }).state.eHp - harvest.state.eHp, 12);
+});
+
+test('burst, tide, overload and mirror bonuses require a landed setup and obey resource caps', () => {
+  assert.equal(elementStrike('fire', 2, { burnStack: 1 }).state.tactics.response, 'scorch');
+  assert.equal(elementStrike('fire', 2, { tactics: EMPTY_TACTICS }).state.tactics.response, null);
+  const wave = elementStrike('water', 2, { tideStack: 3, pHp: 40, pHpSub: 101 }, { slot: 'sub' });
+  assert.equal(wave.state.pHpSub, 105);
+  assert.equal(wave.state.pHp, 40);
+  assert.equal(wave.state.tactics.response, 'tide');
+  for (const [id, index, setup] of [['electric', 2, { staticStack: 1 }], ['tiger', 1, { shattered: true }]]) {
+    assert.equal(elementStrike(id, index, { charge: 0, ...setup }).state.charge, 2);
+    assert.equal(elementStrike(id, index, { charge: 2, ...setup }).state.charge, 3);
+    assert.equal(elementStrike(id, index, { charge: 0 }).state.charge, 1);
+  }
 });
 
 function elementStrike(id, index, overrides = {}, options = {}) {

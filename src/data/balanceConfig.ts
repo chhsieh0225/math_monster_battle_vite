@@ -21,8 +21,17 @@ const CRIT_BY_TYPE = {
 export const BALANCE_CONFIG = {
   tactics: {
     exposedScale: 1.2,
+    response: {
+      scorch: { reduction: 0.25, counter: 0 },
+      tide: { reduction: 0, counter: 8 },
+      aegis: { reduction: 0.4, counter: 0 },
+      riposte: { reduction: 0.3, counter: 14 },
+    },
+    roots: { hits: 3, tick: 3, harvest: 6 },
+    lion: { strike: 14, finisher: 18 },
+    wolf: { strike: 14, finisher: 20 },
     fire: { kindleStacks: 2, rushStacks: 1, detonatePerStack: 6, finisherPerStack: 9 },
-    water: { maxTide: 3, surgeStacks: 2, surgeDamageScale: 0.85, tsunamiPerStack: 8, vortexPerStack: 5 },
+    water: { maxTide: 3, surgeStacks: 2, surgeDamageScale: 0.85, tsunamiPerStack: 8, vortexPerStack: 5, healPerStack: 2 },
     electric: { pulseBonus: 10, stormStacks: 2, finisherPerStack: 12, finisherWardAt: 2 },
     grass: { leafHealScale: 2, leafDamageScale: 0.85, openingHealScale: 3, finisherHealScale: 4 },
     tiger: { clawShatterScale: 1.5 },

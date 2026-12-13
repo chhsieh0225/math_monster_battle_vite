@@ -1,6 +1,6 @@
 import type { BossTactic, MoveVm, QuestionVm, StarterVm } from '../../types/battle';
 import { canChooseBossTactic } from '../../utils/turnFlow.ts';
-import { PVP_TIMER_SEC } from '../../data/constants.ts';
+import { PVP_TIMER_SEC, ULTIMATE_COST } from '../../data/constants.ts';
 import { getResolvedPvpCombatant, getResolvedPvpTurn } from './pvpStateSelectors.ts';
 
 const WRONG_STREAK_DIFF_DEBUFF = 0.85;
@@ -11,6 +11,7 @@ type BattleQuestion = QuestionVm;
 
 type BattleState = {
   phase: string;
+  charge?: number;
   battleMode: string;
   enemy?: { id?: string } | null;
   bossCharging?: boolean;
@@ -114,10 +115,11 @@ export function runSelectMoveFlow({
   if (!isFn(setSelIdx) || !isFn(setDiffLevel) || !isFn(setQ) || !isFn(setFb) || !isFn(setAnswered) || !isFn(setHintsRevealed) || !isFn(setPhase)) {
     return false;
   }
-  if (state.battleMode === 'pvp' && move?.risky) {
-    const currentTurn = getResolvedPvpTurn(state);
-    const chargeNow = getResolvedPvpCombatant(state, currentTurn).charge;
-    if (chargeNow < 3) return false;
+  if (move.risky) {
+    const charge = state.battleMode === 'pvp'
+      ? getResolvedPvpCombatant(state, getResolvedPvpTurn(state)).charge
+      : state.charge ?? 0;
+    if (!(charge >= ULTIMATE_COST)) return false;
   }
 
   if (state.battleMode !== 'pvp' && state.sealedMove === index) return false;

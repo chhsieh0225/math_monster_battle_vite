@@ -96,7 +96,7 @@ function createValidPublicApi() {
       pSubAnim: '',
       atkEffect: null,
       effMsg: null,
-      burnStack: 0, tideStack: 0,
+      burnStack: 0, tideStack: 0, tactics: { roots: 0, seal: false, stance: false, response: null },
       enemyExposed: false,
       enemyBehavior: { main: {}, sub: {} },
       enemySkillState: { main: {}, sub: {} },

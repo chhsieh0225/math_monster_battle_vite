@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { ULTIMATE_COST } from '../../../data/constants.ts';
 import { BALANCE_CONFIG } from '../../../data/balanceConfig.ts';
 
 type TranslatorParams = Record<string, string | number>;
@@ -39,7 +40,7 @@ export const BattleStatusOverlay = memo(function BattleStatusOverlay({
     <div className="battle-status-dock">
       <div className={`battle-top-right-stack ${lowPerfMode ? 'low-perf' : ''}`} aria-live="polite" aria-atomic="true">
         {streak >= 2 && <div className="battle-pill is-streak">🔥 {t('battle.streak', '{count} combo!', { count: streak })}</div>}
-        {passiveCount >= 1 && !specDef && <div className="battle-pill is-passive">🛡️ {passiveCount}/8</div>}
+        {passiveCount >= 1 && !specDef && <div className="battle-pill is-passive">🛡️ {passiveCount}/{BALANCE_CONFIG.traits.player.specDefComboTrigger}</div>}
         {timedMode && streak < 2 && <div className="battle-pill is-timed">⏱️ {t('battle.timed', 'Timed')}</div>}
         {diffLevel !== 2 && (
           <div className={`battle-pill ${diffLevel > 2 ? 'is-diff-up' : 'is-diff-down'}`}>
@@ -50,8 +51,10 @@ export const BattleStatusOverlay = memo(function BattleStatusOverlay({
         )}
       </div>
 
-      <div className={`battle-charge-meter ${lowPerfMode ? 'low-perf' : ''}`}>
-        {[0, 1, 2].map((i) => (
+      <div className={`battle-charge-meter ${lowPerfMode ? 'low-perf' : ''}`}
+        role="meter" aria-label={t('battle.charge.energy')} aria-valuemin={0}
+        aria-valuemax={ULTIMATE_COST} aria-valuenow={chargeDisplay}>
+        {Array.from({ length: ULTIMATE_COST }, (_, i) => (
           <div
             key={i}
             className={`battle-charge-dot ${i < chargeDisplay ? 'is-on' : ''} ${!lowPerfMode && i < chargeDisplay ? 'is-glow' : ''}`}

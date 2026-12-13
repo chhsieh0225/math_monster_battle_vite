@@ -2,7 +2,7 @@ import { createEnemySkillState, type EnemySkillState } from '../../data/enemySki
 import { PLAYER_MAX_HP } from '../../data/constants.ts';
 import { createEnemyBehaviorState, type EnemyBehaviorState } from '../../data/enemyPersonalities.ts';
 import { BOSS_IDS } from '../../data/monsterConfigs.ts';
-import { getShadowWardMax } from '../../utils/combatTactics.ts';
+import { EMPTY_TACTICS, getShadowWardMax, type TacticState } from '../../utils/combatTactics.ts';
 import { getLevelMaxHp } from '../../utils/playerHp.ts';
 import { routeEventHpDelta } from '../../utils/expeditionRun.ts';
 import type { RouteEvent } from '../../utils/expeditionPlanner.ts';
@@ -40,6 +40,7 @@ export type BattleState = {
   // Status effects
   burnStack: number;
   tideStack: number;
+  tactics: TacticState;
   enemyExposed: boolean;
   enemyBehavior: EnemyBehaviorState;
   enemySkillState: EnemySkillState;
@@ -143,7 +144,7 @@ const BASE_STATE: BattleState = {
   mLvlUp: null,
 
   // Status effects
-  burnStack: 0, tideStack: 0,
+  burnStack: 0, tideStack: 0, tactics: EMPTY_TACTICS,
   enemyExposed: false,
   enemyBehavior: createEnemyBehaviorState(),
   enemySkillState: createEnemySkillState(),
@@ -246,7 +247,7 @@ export function battleReducer(state: BattleState, action: BattleAction): BattleS
         enemySub,
         eHpSub: enemyHp(enemySub),
         round: action.round ?? state.round,
-        burnStack: 0, tideStack: 0,
+        burnStack: 0, tideStack: 0, tactics: EMPTY_TACTICS,
         enemyExposed: false,
         enemyBehavior: createEnemyBehaviorState(),
         enemySkillState: createEnemySkillState(),
@@ -276,7 +277,7 @@ export function battleReducer(state: BattleState, action: BattleAction): BattleS
         enemySub: null,
         eHpSub: 0,
         round: state.round + 1,
-        burnStack: 0, tideStack: 0,
+        burnStack: 0, tideStack: 0, tactics: EMPTY_TACTICS,
         enemyExposed: false,
         enemyBehavior: { main: { ...state.enemyBehavior.sub }, sub: createEnemyBehaviorState().sub },
         enemySkillState: { main: { ...state.enemySkillState.sub }, sub: createEnemySkillState().sub },

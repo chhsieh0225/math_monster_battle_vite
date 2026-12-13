@@ -1,3 +1,4 @@
+import { nextCharge } from '../../utils/combatTactics.ts';
 import { scheduleIfBattleActive } from './menuResetGuard.ts';
 import { getResolvedPvpCombatant, type PvpStateReadLike } from './pvpStateSelectors.ts';
 
@@ -72,6 +73,7 @@ type PvpCorrectProgressState = PvpStateReadLike;
 type ApplyCorrectTurnProgressArgs = {
   currentTurn: PvpTurn;
   state: PvpCorrectProgressState;
+  ultimate: boolean;
   pvpSpecDefTrigger: number;
   setPvpChargeP1: NumberSetter;
   setPvpChargeP2: NumberSetter;
@@ -84,6 +86,7 @@ type ApplyCorrectTurnProgressArgs = {
 export function applyCorrectTurnProgress({
   currentTurn,
   state,
+  ultimate,
   pvpSpecDefTrigger,
   setPvpChargeP1,
   setPvpChargeP2,
@@ -93,34 +96,17 @@ export function applyCorrectTurnProgress({
   setPvpSpecDefP2,
 }: ApplyCorrectTurnProgressArgs): boolean {
   const acting = getResolvedPvpCombatant(state, currentTurn);
-  let unlockedSpecDef = false;
-  if (currentTurn === 'p1') {
-    setPvpChargeP1((c) => Math.min(c + 1, 3));
-    if (!acting.specDef) {
-      const nextCombo = acting.combo + 1;
-      if (nextCombo >= pvpSpecDefTrigger) {
-        setPvpComboP1(0);
-        setPvpSpecDefP1(true);
-        unlockedSpecDef = true;
-      } else {
-        setPvpComboP1(nextCombo);
-      }
-    }
-    return unlockedSpecDef;
-  }
+  const p1 = currentTurn === 'p1';
+  const setCharge = p1 ? setPvpChargeP1 : setPvpChargeP2;
+  setCharge(c => nextCharge(c, ultimate, false));
+  if (acting.specDef) return false;
 
-  setPvpChargeP2((c) => Math.min(c + 1, 3));
-  if (!acting.specDef) {
-    const nextCombo = acting.combo + 1;
-    if (nextCombo >= pvpSpecDefTrigger) {
-      setPvpComboP2(0);
-      setPvpSpecDefP2(true);
-      unlockedSpecDef = true;
-    } else {
-      setPvpComboP2(nextCombo);
-    }
-  }
-  return unlockedSpecDef;
+  const nextCombo = acting.combo + 1;
+  const unlocked = nextCombo >= pvpSpecDefTrigger;
+  const setCombo = p1 ? setPvpComboP1 : setPvpComboP2;
+  setCombo(unlocked ? 0 : nextCombo);
+  if (unlocked) (p1 ? setPvpSpecDefP1 : setPvpSpecDefP2)(true);
+  return unlocked;
 }
 
 type CreateBattleActiveSchedulerArgs<TState> = {

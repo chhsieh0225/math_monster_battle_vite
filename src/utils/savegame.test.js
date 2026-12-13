@@ -74,7 +74,7 @@ test('legacy progress survives unrelated writes, a failed migration and an unrel
 test('between-battle saves exclude tide, electric charge and shared tactical openings', () => {
   const save = snapshot(undefined, { battle: { ...createInitialBattleState(), tideStack: 3,
     staticStack: 2, enemyExposed: true, shadowShieldCD: 0 } });
-  for (const field of ['tideStack', 'staticStack', 'enemyExposed', 'shadowShieldCD']) {
+  for (const field of ['tideStack', 'staticStack', 'enemyExposed', 'shadowShieldCD', 'tactics']) {
     assert.equal(Object.hasOwn(save.battle, field), false);
   }
 });

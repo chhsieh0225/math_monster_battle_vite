@@ -121,6 +121,22 @@ test('runSelectMoveFlow blocks selection when phase is not menu', () => {
   assert.equal(calls.sfx.length, 0);
 });
 
+test('an ultimate cannot start a question until the acting party has full energy', () => {
+  for (const battleMode of ['single', 'coop', 'double', 'pvp']) {
+    for (const charge of [undefined, 0, 1, 2, 3]) {
+      const { calls, args } = createDeps({
+        index: 3,
+        state: { phase: 'menu', battleMode, sealedMove: -1, charge: battleMode === 'pvp' ? 3 : charge,
+          pvpState: { turn: 'p2', p1: { charge: 3 }, p2: { charge } } },
+        getActingStarter: () => ({ moves: [{}, {}, {}, { risky: true }] }),
+      });
+      assert.equal(runSelectMoveFlow(args), charge === 3, battleMode);
+      assert.equal(calls.setQ.length, charge === 3 ? 1 : 0);
+      assert.equal(calls.sfx.length, calls.setQ.length);
+    }
+  }
+});
+
 test('runSelectMoveFlow blocks risky pvp move without enough charge', () => {
   const { calls, args } = createDeps({
     state: {

@@ -38,6 +38,7 @@ import { SCENE_NAMES } from '../data/scenes';
 import {
   MAX_MOVE_LVL,
   TIMER_SEC,
+  ULTIMATE_COST,
 } from '../data/constants';
 import {
   localizeEnemy,
@@ -282,7 +283,7 @@ export function useBattle() {
     round, enemy, eHp, enemySub, eHpSub,
     streak, passiveCount, charge, tC, tW, defeated, maxStreak,
     mHits, mLvls, mLvlUp,
-    burnStack, tideStack, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, defAnim, cursed,
+    burnStack, tideStack, tactics, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, defAnim, cursed,
     diffLevel,
     bossPhase, bossTurn, bossCharging, sealedMove, sealedTurns, shadowShieldCD, furyRegenUsed,
   } = battle;
@@ -394,7 +395,7 @@ export function useBattle() {
   // ──── State ref — always points at latest committed values ────
   const sr = useBattleStateRef({
     enemy, enemySub, starter, allySub, eHp, eHpSub, pHp, pHpSub, pExp, pLvl, pStg,
-    streak, passiveCount, charge, burnStack, tideStack, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, cursed,
+    streak, passiveCount, charge, burnStack, tideStack, tactics, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, cursed,
     mHits, mLvls, selIdx, phase, round, q, consecutiveWrong: battle.consecutiveWrong,
     screen, timedMode, battleMode, diffLevel,
     bossPhase, bossTurn, bossCharging, sealedMove, sealedTurns, shadowShieldCD, furyRegenUsed,
@@ -428,7 +429,7 @@ export function useBattle() {
 
   // ──── Computed ────
   const expNext = pLvl * 30;
-  const chargeReady = charge >= 3;
+  const chargeReady = charge >= ULTIMATE_COST;
 
   const getPow = useCallback(
     (i: number) => starter ? movePower(starter.moves[i], mLvls[i], i) : 0,
@@ -1466,7 +1467,7 @@ export function useBattle() {
     mHits, mLvls, mLvlUp,
     phase, selIdx, q, fb, bText, answered,
     dmgs, parts, eAnim, pAnim, eSubAnim, pSubAnim, atkEffect, effMsg,
-    burnStack, tideStack, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, defAnim, cursed,
+    burnStack, tideStack, tactics, enemyExposed, enemyBehavior, enemySkillState, frozen, shattered, staticStack, specDef, defAnim, cursed,
     bossPhase, bossTurn, bossCharging, sealedMove, sealedTurns, shadowShieldCD, furyRegenUsed, diffLevel,
     gamePaused,
     questionTimerSec,

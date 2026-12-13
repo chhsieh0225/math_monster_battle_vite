@@ -51,7 +51,7 @@ function renderMenu(overrides = {}, strings = zh) {
     activeStarter: starter, battleMode: 'single', isCoopBattle: false,
     coopUsingSub: false, coopCanSwitch: false, pvpTurn: 'p1', pvpActiveCharge: 0,
     pvpActiveCombo: 0, pvpActiveSpecDefReady: false, pvpComboTrigger: 3,
-    chargeReadyDisplay: true, chargeReady: true, sealedTurns: 0,
+    chargeDisplay: 3, sealedTurns: 0,
     inventory: { potion: 0, candy: 0, shield: 0 },
     moveRuntime: starter.moves.map((m, i) => ({ m, i, sealed: false, locked: false,
       lv: 1, pw: m.basePower, atCap: false, eff: 1, moveProgressPct: 0 })),
@@ -120,6 +120,23 @@ test('ward counters and the post-break bonus match the shared combat rules', () 
       shadowWard: getShadowWard('boss', 'single', layers, 50, 100) });
     if (layers) assert.ok(html.includes(`剩 ${layers} 層`));
     else assert.match(html, /護盾已破：下次作答攻擊 \+35%/);
+  }
+});
+
+test('all seven move cards describe their links, costs and locked states without leaking PvE tactics into PvP', () => {
+  const tactics = { roots: 2, stance: true, seal: true, response: 'aegis' };
+  for (const strings of [zh, en]) for (const activeStarter of STARTERS) {
+    const props = { activeStarter, tactics, tideStack: 3, burnStack: 2, staticStack: 2, shattered: true };
+    const html = renderMenu(props, strings);
+    assert.doesNotMatch(html, /undefined|NaN|battle\.tactics\.|\{\w+\}/);
+    assert.match(html, /move-link/);
+    assert.match(html, /⚡−3/);
+    const locked = renderMenu({ ...props, chargeDisplay: 0, moveRuntime: activeStarter.moves.map((m, i) =>
+      ({ m, i, lv: 1, hitLevel: 1, pw: m.basePower, eff: 1, locked: m.risky })) }, strings);
+    assert.match(locked, /🔒 0\/3/);
+    assert.match(locked, /⚡\+2/);
+    const pvp = renderMenu({ ...props, battleMode: 'pvp' }, strings);
+    assert.doesNotMatch(pvp, /move-link|move-tactic|battle-tactic-state|⚡\+2/);
   }
 });
 

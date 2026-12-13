@@ -132,6 +132,7 @@ export function buildPlayerAnswerHandlerDeps({
     setBossCharging: battleFields.setBossCharging,
     setBurnStack: battleFields.setBurnStack,
     setTideStack: battleFields.setTideStack,
+    setTactics: battleFields.setTactics,
     setEnemyExposed: battleFields.setEnemyExposed,
     setEnemyBehavior: battleFields.setEnemyBehavior,
     setEnemySkillState: battleFields.setEnemySkillState,

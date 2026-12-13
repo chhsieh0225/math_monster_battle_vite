@@ -20,6 +20,7 @@ type FieldKey =
   | 'mLvlUp'
   | 'burnStack'
   | 'tideStack'
+  | 'tactics'
   | 'enemyExposed'
   | 'enemyBehavior'
   | 'enemySkillState'
@@ -73,6 +74,7 @@ type BattleFieldSetters = {
   setMLvlUp: FieldSetter<'mLvlUp'>;
   setBurnStack: FieldSetter<'burnStack'>;
   setTideStack: FieldSetter<'tideStack'>;
+  setTactics: FieldSetter<'tactics'>;
   setEnemyExposed: FieldSetter<'enemyExposed'>;
   setEnemyBehavior: FieldSetter<'enemyBehavior'>;
   setEnemySkillState: FieldSetter<'enemySkillState'>;
@@ -128,6 +130,7 @@ export function createBattleFieldSetters(dispatchBattle: DispatchBattle): Battle
     setMLvlUp: createFieldSetter(setBattleField, 'mLvlUp'),
     setBurnStack: createFieldSetter(setBattleField, 'burnStack'),
     setTideStack: createFieldSetter(setBattleField, 'tideStack'),
+    setTactics: createFieldSetter(setBattleField, 'tactics'),
     setEnemyExposed: createFieldSetter(setBattleField, 'enemyExposed'),
     setEnemyBehavior: createFieldSetter(setBattleField, 'enemyBehavior'),
     setEnemySkillState: createFieldSetter(setBattleField, 'enemySkillState'),

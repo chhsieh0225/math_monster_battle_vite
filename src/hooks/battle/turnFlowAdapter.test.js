@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runBattleSelectMove, runBattleEnemyTurn } from './turnFlowAdapter.ts';
 
-test('runBattleEnemyTurn delegates to build + controller fns', () => {
+test('runBattleEnemyTurn delegates to build + enemy flow', () => {
   const log = [];
   const fakeInput = { sr: { current: {} } };
   runBattleEnemyTurn({
     enemyTurnInput: fakeInput,
     buildEnemyTurnArgsFn: (input) => { log.push('build'); return { ...input, built: true }; },
-    runEnemyTurnControllerFn: (args) => { log.push('run'); log.push(args.built); },
+    runEnemyTurnFn: (args) => { log.push('run'); log.push(args.built); },
   });
   assert.deepEqual(log, ['build', 'run', true]);
 });

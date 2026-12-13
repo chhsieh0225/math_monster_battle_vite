@@ -1,3 +1,4 @@
+import { ULTIMATE_COST } from '../../../data/constants.ts';
 import { previewMove } from '../../../utils/damageCalc.ts';
 import { bossDarkPhase2SVG, getSpriteProfileKey } from '../../../data/sprites.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp } from '../../../utils/playerHp.ts';
@@ -461,11 +462,10 @@ export function buildBattleRuntimeCore({
       : pvpP2.specDef)
     : false;
   const chargeDisplay = battleMode === 'pvp' ? pvpActiveCharge : charge;
-  const chargeReadyDisplay = battleMode === 'pvp' ? pvpActiveCharge >= 3 : chargeReady;
+  const chargeReadyDisplay = battleMode === 'pvp' ? pvpActiveCharge >= ULTIMATE_COST : chargeReady;
   const moveRuntime = (activeStarter?.moves || []).map((m, i) => {
     const sealed = battleMode === 'pvp' ? false : sealedMove === i;
-    const pvpLocked = battleMode === 'pvp' ? (Boolean(m.risky) && !chargeReadyDisplay) : false;
-    const locked = battleMode === 'pvp' ? pvpLocked : ((Boolean(m.risky) && !chargeReady) || sealed);
+    const locked = sealed || (Boolean(m.risky) && !chargeReadyDisplay);
     const lv = mLvls[i];
     const preview = previewMove(m, battleMode === 'pvp' ? null : state.enemy, i,
       battleMode === 'pvp' ? 1 : lv, battleMode === 'pvp' ? 0 : mHits[i]);

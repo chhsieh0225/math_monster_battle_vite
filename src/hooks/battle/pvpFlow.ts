@@ -331,6 +331,7 @@ export function handlePvpAnswer({
     currentTurn,
     state,
     pvpSpecDefTrigger,
+    ultimate: Boolean(move.risky),
     setPvpChargeP1,
     setPvpChargeP2,
     setPvpComboP1,

@@ -123,6 +123,10 @@ export function validateBalanceConfigSchema(config: unknown): void {
   checkNumber(config, 'traits.boss.swordParryChance', issues, { min: 0, max: 1 });
   checkNumber(config, 'traits.boss.swordParryScale', issues, { min: 0, max: 1 });
   checkNumber(config, 'tactics.exposedScale', issues, { min: 1, max: 1.5 });
+  for (const key of ['scorch', 'tide', 'aegis', 'riposte']) {
+    checkNumber(config, `tactics.response.${key}.reduction`, issues, { min: 0, max: 0.5 });
+    checkNumber(config, `tactics.response.${key}.counter`, issues, { min: 0, max: 20 });
+  }
   checkNumber(config, 'tactics.shadowWard.guardedScale', issues, { min: 0.1, max: 1 });
   checkNumber(config, 'tactics.shadowWard.openingScale', issues, { min: 1, max: 1.5 });
   for (const field of ['layers', 'enragedLayers']) {
@@ -132,7 +136,7 @@ export function validateBalanceConfigSchema(config: unknown): void {
   for (const field of ['kindleStacks', 'rushStacks', 'detonatePerStack', 'finisherPerStack']) {
     checkNumber(config, `tactics.fire.${field}`, issues, { min: 1, max: 10 });
   }
-  for (const path of ['water.maxTide', 'water.surgeStacks', 'electric.stormStacks', 'electric.finisherWardAt']) {
+  for (const path of ['water.maxTide', 'water.surgeStacks', 'electric.stormStacks', 'electric.finisherWardAt', 'roots.hits']) {
     const value = checkNumber(config, `tactics.${path}`, issues, { min: 1, max: 3 });
     if (value != null && !Number.isInteger(value)) issues.push(`tactics.${path} must be an integer`);
   }
@@ -141,7 +145,8 @@ export function validateBalanceConfigSchema(config: unknown): void {
   for (const path of ['grass.leafHealScale', 'grass.openingHealScale', 'grass.finisherHealScale', 'tiger.clawShatterScale']) {
     checkNumber(config, `tactics.${path}`, issues, { min: 1, max: 4 });
   }
-  for (const path of ['water.tsunamiPerStack', 'water.vortexPerStack', 'electric.pulseBonus', 'electric.finisherPerStack']) {
+  for (const path of ['water.tsunamiPerStack', 'water.vortexPerStack', 'electric.pulseBonus', 'electric.finisherPerStack',
+    'lion.strike', 'lion.finisher', 'wolf.strike', 'wolf.finisher', 'roots.tick', 'roots.harvest', 'water.healPerStack']) {
     checkNumber(config, `tactics.${path}`, issues, { min: 1, max: 20 });
   }
   checkMinMax(config, 'tactics.water.surgeStacks', 'tactics.water.maxTide', issues);

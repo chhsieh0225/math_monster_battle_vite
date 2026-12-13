@@ -1,5 +1,5 @@
 import { BALANCE_CONFIG } from '../data/balanceConfig.ts';
-import { MAX_MOVE_LVL } from '../data/constants.ts';
+import { MAX_MOVE_LVL, ULTIMATE_COST } from '../data/constants.ts';
 import { computeBossPhase } from './turnFlow.ts';
 
 export type FireTactic = 'kindle' | 'breach' | 'detonate' | 'finisher';
@@ -9,6 +9,23 @@ const TACTICS = BALANCE_CONFIG.tactics;
 function boundedStacks(value: number, max: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(max, Math.floor(value))) : 0;
 }
+
+/** Charge belongs to an answer. Elemental resources belong to a landed hit. */
+export function nextCharge(charge: number, ultimate: boolean, opener: boolean): number {
+  if (ultimate) return 0;
+  const before = boundedStacks(charge, ULTIMATE_COST);
+  return Math.min(ULTIMATE_COST, before + (opener && !before ? 2 : 1));
+}
+
+export type ResponseKind = keyof typeof TACTICS.response;
+export type TacticState = Readonly<{
+  roots: number;
+  seal: boolean;
+  stance: boolean;
+  response: ResponseKind | null;
+}>;
+
+export const EMPTY_TACTICS: TacticState = Object.freeze({ roots: 0, seal: false, stance: false, response: null });
 
 /** Grass and tiger reuse the existing party opening and enemy frost mark. */
 export function planNatureTactic(id: string | undefined, mode: string | undefined, index: number,
@@ -72,6 +89,57 @@ export function planFireTactic(tactic: FireTactic | null, burn: number, exposed 
     nextExposed: tactic === 'breach',
     wardBreak: tactic === 'breach' ? 2 : 1,
     consumedStacks: consumesBurn ? stacks : 0,
+  };
+}
+
+type MoveContext = {
+  battleMode?: string;
+  burnStack?: number;
+  tideStack?: number;
+  staticStack?: number;
+  enemyExposed?: boolean;
+  shattered?: boolean;
+  tactics?: TacticState;
+};
+
+/** The same snapshot drives both the move card and the selected party attack. */
+export function planMoveTactics(id: string | undefined, index: number, level: number, state: MoveContext) {
+  const { battleMode: mode, enemyExposed, tactics: current = EMPTY_TACTICS } = state;
+  const fireTactic = getFireTactic(id, mode, index);
+  const fire = planFireTactic(fireTactic, state.burnStack ?? 0, enemyExposed);
+  const element = planElementTactic(id, mode, index, state.tideStack, state.staticStack);
+  const nature = planNatureTactic(id, mode, index, level, enemyExposed, state.shattered);
+  const pve = mode !== 'pvp' && Number.isInteger(index) && index >= 0 && index <= 3;
+  const lion = pve && id === 'lion';
+  const wolf = pve && id === 'wolf';
+  const spendMark = index > 0 && (lion ? current.seal : wolf && current.stance);
+  const mark = lion ? TACTICS.lion : TACTICS.wolf;
+  const markBonus = !spendMark ? 0 : index === 3 ? mark.finisher : index === 2 ? mark.strike : 0;
+  const cleanse = lion && (index === 1 || index === 3);
+  const wave = element?.kind === 'water' && index === 2;
+  const tideHeal = wave ? element.spent * TACTICS.water.healPerStack : 0;
+  const roots = pve ? boundedStacks(current.roots, TACTICS.roots.hits) : 0;
+  const plant = nature?.kind === 'grass' && index === 1;
+  const harvest = nature?.kind === 'grass' && index === 3 && roots > 0;
+  const rootDamage = harvest ? roots * TACTICS.roots.harvest : roots > 0 ? TACTICS.roots.tick : 0;
+  const quickCharge = (index === 2 && Boolean(element?.dischargeDamage))
+    || (index === 1 && Boolean(nature?.guaranteedFreeze));
+
+  // Only one reaction can be readied; a new one replaces rather than stacks with it.
+  let response: ResponseKind | null = null;
+  if (fireTactic === 'detonate' && fire.consumedStacks) response = 'scorch';
+  if (wave && element.spent === element.max) response = 'tide';
+  if (spendMark && (index === 1 || index === 3)) response = lion ? 'aegis' : 'riposte';
+  const next: TacticState = {
+    roots: plant ? TACTICS.roots.hits : harvest ? 0 : Math.max(0, roots - 1),
+    seal: lion ? index === 0 : current.seal,
+    stance: wolf ? index === 0 : current.stance,
+    response: response ?? current.response,
+  };
+  return {
+    fireTactic, fire, element, nature, next, spendMark, cleanse, markBonus, tideHeal, rootDamage, harvest, response, quickCharge,
+    bonusDamage: fire.bonusDamage + (element?.bonusDamage ?? 0) + markBonus,
+    wardBreak: wolf && index === 2 && spendMark ? 2 : element?.wardBreak ?? nature?.wardBreak ?? fire.wardBreak,
   };
 }
 

@@ -4,6 +4,7 @@
  */
 import { HITS_PER_LVL, MAX_MOVE_LVL, POWER_CAPS } from '../data/constants.ts';
 import { BALANCE_CONFIG } from '../data/balanceConfig.ts';
+import { PVP_BALANCE } from '../data/pvpBalance.ts';
 import { getDualEff } from '../data/typeEffectiveness.ts';
 import { randomFloat, type RandomSource } from './prng.ts';
 
@@ -44,6 +45,14 @@ export function bestAttackType(move: MoveLite, enemy: EnemyLite | null): string 
 
 export function bestEffectiveness(move: MoveLite, enemy: EnemyLite | null): number {
   return matchup(move, enemy).eff;
+}
+
+/** PvP uses level-one power and a smaller matchup bonus than adventure. */
+export function previewPvpMove(move: MoveLite, idx: number, defenderType?: string | null) {
+  const eff = bestEffectiveness(move, defenderType ? { mType: defenderType } : null);
+  const scale = PVP_BALANCE.effectScale;
+  return { basePow: movePower(move, 1, idx), eff,
+    effectScale: eff > 1 ? scale.strong : eff < 1 ? scale.weak : scale.neutral };
 }
 
 /** Power on the next correct answer, including exactly one possible level-up. No dice rolls. */

@@ -235,7 +235,7 @@ export default function WorldMapScreen({
             {choices.length > 1 && <span className="wm-choice-lane">{String.fromCharCode(65 + lane)}</span>}
             <span className="wm-choice-region">⛲ {t('world.spring.name', 'Review Spring')}</span>
           </span>
-          <span className="wm-choice-detail">{t('world.spring.desc', 'No battle: 3 review questions from your past mistakes. Right answers restore HP and give EXP.')}</span>
+          <span className="wm-choice-detail">{t('world.spring.desc', 'Review 3 questions to heal and earn EXP. Train a move or recharge.')}</span>
           <span className="wm-chip wm-chip-event-healing_spring">{t('world.spring.chip', '💧 Rest + review')}</span>
         </button>
       );

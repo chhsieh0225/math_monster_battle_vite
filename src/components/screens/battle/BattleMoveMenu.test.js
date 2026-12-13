@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BattleMoveMenu } from './BattleMoveMenu.tsx';
 import { STARTERS } from '../../../data/starters.ts';
 import { MONSTER_CONFIGS } from '../../../data/monsterConfigs.ts';
-import { resolvePlayerStrike } from '../../../hooks/battle/turnResolver.ts';
+import { resolvePlayerStrike, resolvePvpStrike } from '../../../hooks/battle/turnResolver.ts';
 import { buildBattleRuntimeCore } from './buildBattleCore.ts';
 import { getShadowWard } from '../../../utils/combatTactics.ts';
 import zh from '../../../i18n/locales/zh-TW.ts';
@@ -82,6 +82,39 @@ test('the move card and help show actual dual-type boss multipliers, including a
     const html = renderMenu({ moveRuntime: [moveRuntime[0]], activeStarter });
     assert.equal(html.split('×' + multiplier).length - 1, 2, id);
     assert.doesNotMatch(html, /9999999/);
+  }
+});
+
+test('PvP cards use the current defender and the duel scale, not the adventure multiplier', () => {
+  const starter = STARTERS.find(s => s.id === 'fire');
+  const pvpStarter2 = STARTERS.find(s => s.id === 'grass');
+  for (const [turn, activeStarter, defender, expected] of [
+    ['p1', starter, pvpStarter2, 1.18], ['p2', pvpStarter2, starter, 0.86],
+  ]) {
+    const state = { battleMode: 'pvp', starter, pvpStarter2, enemy: { mType: 'water' },
+      pvpState: { p1: {}, p2: {}, turn }, mHits: [1], mLvls: [5] };
+    const { moveRuntime } = buildBattleRuntimeCore({ state, activeStarter });
+    const strike = resolvePvpStrike({ move: activeStarter.moves[0], moveIdx: 0, attackerType: activeStarter.type,
+      defenderType: defender.type, random: () => 0.5 });
+    assert.equal(moveRuntime[0].pw, strike.basePow);
+    assert.equal(moveRuntime[0].eff, expected);
+    assert.equal(Math.sign(strike.eff - 1), Math.sign(expected - 1));
+    const html = renderMenu({ battleMode: 'pvp', pvpTurn: turn, activeStarter, moveRuntime: [moveRuntime[0]] });
+    assert.ok(html.includes('×' + expected));
+  }
+});
+
+test('all five dual-element ultimates warm the release art even if the dark matchup wins', () => {
+  const dual = STARTERS.filter(s => s.moves[3].type2);
+  assert.equal(dual.length, 5);
+  for (const activeStarter of dual) {
+    for (const battleMode of ['single', 'coop', 'pvp']) {
+      const state = { battleMode, starter: activeStarter, enemy: { mType: 'ghost' },
+        pvpState: { p1: {}, p2: {}, turn: 'p1' }, mHits: [0, 0, 0, 0], mLvls: [1, 1, 1, 1] };
+      const { moveRuntime } = buildBattleRuntimeCore({ state, activeStarter });
+      assert.equal(moveRuntime[3].effectType, activeStarter.moves[3].type2);
+      assert.equal(moveRuntime[0].effectType, activeStarter.moves[0].type);
+    }
   }
 });
 

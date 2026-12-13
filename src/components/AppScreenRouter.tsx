@@ -345,12 +345,10 @@ export default function AppScreenRouter({
     return wrapMain(
       withScreenSuspense(
         <ReviewSpringScreen
-          starter={S.starter}
+          state={S}
           grade={S.playerGrade}
           persistentLearning={S.battleMode === 'single' && !S.timedMode}
-          pHp={S.pHp}
           maxHp={getLevelMaxHp(S.pLvl, S.pStg)}
-          pLvl={S.pLvl}
           onFinish={A.finishSpring}
         />,
       ),

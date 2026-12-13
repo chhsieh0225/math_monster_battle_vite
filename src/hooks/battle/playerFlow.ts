@@ -20,7 +20,7 @@ import { isBattleActiveState, scheduleIfBattleActive } from './menuResetGuard.ts
 import { planPlayerImpact, resolveRiskySelfDamage } from './turnResolver.ts';
 import { TYPE_EMOJI } from '../../data/elementEmoji.ts';
 import { isCoopBattleMode } from './coopFlow.ts';
-import { getCharacterSkillId } from '../../utils/skillPresentation.ts';
+import { getCharacterSkillId, playerEffectType } from '../../utils/skillPresentation.ts';
 
 const ENCOURAGE_THRESHOLD = 3;
 
@@ -516,7 +516,7 @@ export function runPlayerAnswer({
     });
     const { strike } = plan;
     const { eff, isFortress, wasCursed, isCrit, preview } = strike;
-    const vfxType = move.risky && move.type2 ? move.type2 : preview.attackType;
+    const vfxType = playerEffectType(move, preview.attackType);
     const nh = [...s.mHits];
     nh[moveIdx] = preview.nextHits;
     if (preview.levelsUp) {

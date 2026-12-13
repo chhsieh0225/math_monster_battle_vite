@@ -4,7 +4,7 @@ import { BALANCE_CONFIG } from '../../data/balanceConfig.ts';
 import { PVP_BALANCE } from '../../data/pvpBalance.ts';
 import { getEff } from '../../data/typeEffectiveness.ts';
 import {
-  bestEffectiveness,
+  previewPvpMove,
   calcAttackDamage,
   calcEnemyDamage,
   movePower,
@@ -692,13 +692,7 @@ export function resolvePvpStrike({
   const attackerTypeKey = attackerType ?? '';
   const defenderTypeKey = defenderType ?? '';
 
-  const basePow = movePower(move, 1, moveSlot);
-  const eff = bestEffectiveness(move, defenderType ? { mType: defenderType } : null);
-  const effectScale = eff > 1
-    ? PVP.effectScale.strong
-    : eff < 1
-      ? PVP.effectScale.weak
-      : PVP.effectScale.neutral;
+  const { basePow, eff, effectScale } = previewPvpMove(move, moveSlot, defenderType);
 
   const rand01 = Math.max(0, Math.min(1, random()));
   const variance = PVP.varianceMin

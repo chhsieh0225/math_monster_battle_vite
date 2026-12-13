@@ -4,6 +4,11 @@ import { getGuardianSkill } from '../data/guardianEncounters.ts';
 import { ENEMY_SKILLS, type EnemySkill } from '../data/enemySkills.ts';
 import type { AttackEffectVm } from '../types/battle.ts';
 
+/** Dual-element ultimates always use the secondary element's art, regardless of damage type. */
+export function playerEffectType(move: { type: string; type2?: string; risky?: boolean }, attackType = move.type) {
+  return move.risky && move.type2 ? move.type2 : attackType;
+}
+
 export function getSkillMastery(level = 1) {
   const lvl = Number.isFinite(level) ? Math.max(1, Math.min(MAX_MOVE_LVL, Math.floor(level))) : 1;
   const tier = lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1;

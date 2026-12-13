@@ -8,7 +8,9 @@
 import { DIFF_MODS } from '../hooks/battle/partnerStarter.ts';
 import { alignMoveToGrade, alignOptionsToGrade, generateBattleQuestion } from '../hooks/battle/useGenBattleQuestion.ts';
 import type { Grade } from '../data/gradeCurriculum.ts';
-import type { MoveVm, QuestionVm } from '../types/battle';
+import type { MoveVm, QuestionVm, SpringResult, UseBattleState } from '../types/battle';
+import { ULTIMATE_COST } from '../data/constants.ts';
+import { previewMove } from './damageCalc.ts';
 import { planLearningQuestion, recordLearningAnswer, type LearningProgress } from './learningProgress.ts';
 import type { QuestionGeneratorOptions } from './questionGenerator.ts';
 
@@ -97,6 +99,59 @@ export function springRewards(correct: number, maxHp: number, level: number): { 
   };
 }
 
+export type SpringState = Pick<UseBattleState, 'starter' | 'pLvl' | 'pExp' | 'pHp' | 'charge' | 'mHits' | 'mLvls'>;
+type TrainingChoice = {
+  id: number;
+  level: number;
+  hits: number;
+  gained: number;
+  power: number;
+};
+
+/** The summary and the battle use the same capped rewards. Only a choice ID crosses the UI boundary. */
+export function planSpringVisit(state: SpringState, maxHp: number, answers: SpringResult['answers']) {
+  const right = answers.slice(0, SPRING_QUESTION_COUNT).filter(answer => answer.correct);
+  const correct = right.length;
+  const recovered = right.some(answer => answer.recovered);
+  const reward = springRewards(correct, maxHp, state.pLvl);
+  const heal = Math.min(reward.heal, Math.max(0, maxHp - state.pHp));
+  // Victory, not the spring, resolves evolution.
+  const exp = Math.min(reward.exp, Math.max(0, state.pLvl * 30 - 1 - state.pExp));
+  const training: TrainingChoice[] = [];
+  const points = correct + Number(recovered);
+  const chargeGain = Math.min(Math.max(0, ULTIMATE_COST - state.charge),
+    correct ? 1 + Number(recovered || correct === SPRING_QUESTION_COUNT) : 0);
+  state.starter?.moves.forEach((move, id) => {
+    let level = state.mLvls[id], hits = state.mHits[id];
+    let gained = 0, power = 0;
+    // Use the combat thresholds, including the power cap on each move slot.
+    while (gained < points) {
+      const next = previewMove(move, null, id, level, hits);
+      if (next.atCap) break;
+      level = next.hitLevel;
+      hits = next.nextHits;
+      power = next.pow;
+      gained++;
+    }
+    if (gained) training.push({ id, level, hits, gained, power });
+  });
+  return { correct, recovered, heal, exp, chargeGain, training };
+}
+
+export function resolveSpringVisit(state: SpringState, maxHp: number, result: SpringResult) {
+  const plan = planSpringVisit(state, maxHp, result.answers);
+  const trained = plan.training.find(move => move.id === result.choice);
+  const charge = state.charge + (result.choice === 'charge' ? plan.chargeGain : 0);
+  const mLvls = [...state.mLvls], mHits = [...state.mHits];
+  if (trained) {
+    mLvls[trained.id] = trained.level;
+    mHits[trained.id] = trained.hits;
+  }
+  return { ...plan, trained, patch: {
+    pHp: state.pHp + plan.heal, pExp: state.pExp + plan.exp, charge, mLvls, mHits,
+  } };
+}
+
 /**
  * One visit to the spring. Holds the learning record between questions so each
  * question is planned from the answers before it.
@@ -134,8 +189,10 @@ export class SpringSession {
   /** Grade an answer and update mastery / recovery when learning is persistent. */
   answer(question: SpringQuestion, choiceIndex: number) {
     const correct = question.choices?.[choiceIndex] === question.answer;
+    let recovered = false;
     if (this.progress && question.learning) {
       const result = recordLearningAnswer(this.progress, question, correct);
+      recovered = result.recovered;
       if (result.progress !== this.progress) {
         this.progress = result.progress;
         this.args.save?.(result.progress);
@@ -143,6 +200,7 @@ export class SpringSession {
     }
     return {
       correct,
+      recovered,
       op: question.op || '',
       display: question.display,
       answerTimeMs: Math.round((this.args.now ?? (() => performance.now()))() - this.startedAt),

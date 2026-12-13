@@ -1,5 +1,6 @@
 import { ULTIMATE_COST } from '../../../data/constants.ts';
-import { previewMove } from '../../../utils/damageCalc.ts';
+import { previewMove, previewPvpMove } from '../../../utils/damageCalc.ts';
+import { playerEffectType } from '../../../utils/skillPresentation.ts';
 import { bossDarkPhase2SVG, getSpriteProfileKey } from '../../../data/sprites.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp } from '../../../utils/playerHp.ts';
 import { resolveBattleLayout, type BattleLayoutConfig } from '../../../utils/battleLayout.ts';
@@ -34,6 +35,8 @@ type BattleCoreStaticState = Pick<
 type BattleCoreRuntimeState = Pick<
   UseBattleState,
   | 'battleMode'
+  | 'starter'
+  | 'pvpStarter2'
   | 'enemy'
   | 'pvpState'
   | 'charge'
@@ -64,6 +67,7 @@ export type BuildBattleRuntimeCoreArgs = {
 
 export type MoveRuntime = {
   m: MoveVm;
+  effectType: string;
   i: number;
   sealed: boolean;
   locked: boolean;
@@ -466,11 +470,17 @@ export function buildBattleRuntimeCore({
   const moveRuntime = (activeStarter?.moves || []).map((m, i) => {
     const sealed = battleMode === 'pvp' ? false : sealedMove === i;
     const locked = sealed || (Boolean(m.risky) && !chargeReadyDisplay);
+    if (battleMode === 'pvp') {
+      const defender = pvpTurnResolved === 'p1' ? state.pvpStarter2 : state.starter;
+      const { basePow, effectScale } = previewPvpMove(m, i, defender?.type);
+      return { m, i, sealed, locked, lv: 1, hitLevel: 1, pw: basePow, atCap: false,
+        eff: effectScale, moveProgressPct: 0, effectType: playerEffectType(m) };
+    }
     const lv = mLvls[i];
-    const preview = previewMove(m, battleMode === 'pvp' ? null : state.enemy, i,
-      battleMode === 'pvp' ? 1 : lv, battleMode === 'pvp' ? 0 : mHits[i]);
+    const preview = previewMove(m, state.enemy, i, lv, mHits[i]);
     const { pow: pw, atCap, eff, progressPct: moveProgressPct } = preview;
-    return { m, i, sealed, locked, lv, hitLevel: preview.hitLevel, pw, atCap, eff, moveProgressPct };
+    return { m, i, sealed, locked, lv, hitLevel: preview.hitLevel, pw, atCap, eff, moveProgressPct,
+      effectType: playerEffectType(m, preview.attackType) };
   });
 
   return {

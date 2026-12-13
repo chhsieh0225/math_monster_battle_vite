@@ -153,7 +153,7 @@ import {
   isSpringOption,
   unlockExpeditionSideRoutes,
 } from '../utils/expeditionRun.ts';
-import { springRewards } from '../utils/reviewSpring.ts';
+import { resolveSpringVisit, SPRING_QUESTION_COUNT } from '../utils/reviewSpring.ts';
 import {
   isExpeditionUnlocked,
   loadWorldProgress,
@@ -1190,30 +1190,32 @@ export function useBattle() {
   }, [chooseRouteContextRef]);
   const chooseRoute = useStableCallback(chooseRouteImpl);
 
-  // Leaving the review spring: heal and EXP for correct answers, then back to the map.
+  // Apply the selected route reward before the map checkpoint is written.
   const finishSpringContextRef = useBattleStateRef({
     sr,
     expeditionRunRef,
     setExpeditionRun,
     setScreen,
     getPlayerMaxHp,
-    battleFieldSettersRef,
+    dispatchBattle,
+    tryUnlock,
     appendSessionEvent,
   });
   const finishSpringImpl = useCallback((result: SpringResult) => {
     const ctx = finishSpringContextRef.current;
     const run = ctx.expeditionRunRef.current;
-    if (!run || ctx.sr.current.screen !== 'spring') return;
     const s = ctx.sr.current;
-    const correct = result.answers.filter((answer) => answer.correct).length;
+    if (!run || run.atMap || s.screen !== 'spring' || s.battleMode !== 'single'
+      || !isSpringOption(chosenOption(run, run.path.length - 1)) || result.answers.length > SPRING_QUESTION_COUNT) return;
     const maxHp = ctx.getPlayerMaxHp(s.pStg || 0);
-    const reward = springRewards(correct, maxHp, s.pLvl || 1);
-    const fields = ctx.battleFieldSettersRef.current;
-    fields.setPHp((prev) => Math.min(maxHp, prev + reward.heal));
-    // EXP stops just short of a level-up; the next victory settles levels and evolution.
-    fields.setPExp((prev) => Math.min(Math.max(0, (s.pLvl || 1) * 30 - 1), prev + reward.exp));
-    fields.setTC((prev) => prev + correct);
-    fields.setTW((prev) => prev + (result.answers.length - correct));
+    const { correct, heal, exp, recovered, patch, trained } = resolveSpringVisit(s, maxHp, result);
+    ctx.dispatchBattle({ type: 'patch', patch: {
+      ...patch, tC: s.tC + correct, tW: s.tW + result.answers.length - correct,
+    } });
+    if (trained && trained.level >= MAX_MOVE_LVL) {
+      ctx.tryUnlock('move_max');
+      if (patch.mLvls.every(level => level >= MAX_MOVE_LVL)) ctx.tryUnlock('all_moves_max');
+    }
     result.answers.forEach((answer) => ctx.appendSessionEvent('question_answered', {
       outcome: answer.correct ? 'correct' : 'wrong',
       correct: answer.correct,
@@ -1224,7 +1226,8 @@ export function useBattle() {
       reason: answer.reason,
     }));
     ctx.appendSessionEvent('spring_finished', {
-      expeditionId: run.expeditionId, correct, total: result.answers.length, heal: reward.heal, exp: reward.exp,
+      expeditionId: run.expeditionId, correct, total: result.answers.length, heal, exp, recovered,
+      trainedMove: trained?.id, practice: trained?.gained, chargeGain: patch.charge - s.charge,
     });
     ctx.setExpeditionRun(arriveAtMap(run));
     ctx.setScreen('worldmap');

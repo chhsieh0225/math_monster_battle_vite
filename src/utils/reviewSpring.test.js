@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SPRING_QUESTION_COUNT, SpringSession, pickSpringTargets, springRewards } from './reviewSpring.ts';
+import { SPRING_QUESTION_COUNT, SpringSession, pickSpringTargets, springRewards, planSpringVisit, resolveSpringVisit } from './reviewSpring.ts';
+import { battleReducer, createInitialBattleState } from '../hooks/battle/battleReducer.ts';
+import { previewMove } from './damageCalc.ts';
 import { createLearningProgress, learningSkillKey, recordLearningAnswer } from './learningProgress.ts';
 import { STARTERS } from '../data/starters.ts';
 import { getExpedition } from '../data/worldMap.ts';
@@ -64,6 +66,57 @@ test('rewards scale with correct answers', () => {
   assert.deepEqual(springRewards(0, 100, 5), { heal: 0, exp: 0 });
   assert.deepEqual(springRewards(2, 100, 5), { heal: 30, exp: 40 });
   assert.deepEqual(springRewards(9, 100, 5), springRewards(3, 100, 5), 'capped at the question count');
+});
+
+const springState = () => ({ ...createInitialBattleState(), starter: STARTERS.find(s => s.id === 'fire'),
+  pHp: 95, pExp: 27, charge: 1, mHits: [1, 0, 0, 0] });
+
+test('a due, fresh recovery counts once; practising the same topic too soon does not', () => {
+  const session = new SpringSession({ progress: progressWithMistake(), moves: [], grade: 3, rand: seeded(4) });
+  const answers = session.targets.map((_, i) => {
+    const q = session.question(i);
+    return session.answer(q, q.choices.indexOf(q.answer));
+  });
+  assert.deepEqual(answers.map(a => a.recovered), [false, false, true]);
+  const plan = planSpringVisit(springState(), 100, answers);
+  assert.equal(plan.training[0].gained, 4);
+  assert.equal(plan.chargeGain, 2);
+  assert.equal(plan.heal, 5);
+  assert.equal(plan.exp, 2);
+});
+
+test('spring practice follows the same level thresholds as attacks; only the chosen slot changes', () => {
+  const s = springState();
+  const answers = [{ correct: true }, { correct: true }, { correct: false }];
+  const { patch, trained } = resolveSpringVisit(s, 100, { answers, choice: 0 });
+  assert.deepEqual(patch.mLvls, [2, 1, 1, 1]);
+  assert.deepEqual(patch.mHits, [1, 0, 0, 0]);
+  assert.equal(trained.power, previewMove(s.starter.moves[0], null, 0, 1, 1).pow);
+  assert.equal(patch.charge, 1);
+  assert.equal(s.mLvls[0], 1);
+  const next = battleReducer(battleReducer(s, { type: 'patch', patch }), { type: 'start_battle', round: 5 });
+  assert.equal(next.mLvls[0], 2);
+  assert.equal(next.mHits[0], 1);
+  const charged = resolveSpringVisit(s, 100, { answers, choice: 'charge' });
+  assert.equal(charged.patch.charge, 2);
+  assert.deepEqual(charged.patch.mLvls, s.mLvls);
+  assert.deepEqual(charged.patch.mHits, s.mHits);
+  assert.equal(resolveSpringVisit(s, 100, { answers: [{ correct: true, recovered: true }], choice: 'charge' }).patch.charge, 3);
+});
+
+test('no wasted spring choices at the cap, on wrong answers or for a missing move', () => {
+  const s = { ...springState(), charge: 3, mLvls: [6, 6, 6, 6] };
+  const right = [{ correct: true }];
+  assert.deepEqual(planSpringVisit(s, 100, right).training, []);
+  assert.equal(planSpringVisit(s, 100, right).chargeGain, 0);
+  const missed = planSpringVisit(springState(), 100, [{ correct: false, recovered: true }]);
+  assert.equal(missed.chargeGain, 0);
+  assert.deepEqual(missed.training, []);
+  assert.equal(resolveSpringVisit(springState(), 100, { answers: right, choice: -1 }).trained, undefined);
+  const capped = { ...s, mLvls: [5, 6, 6, 6], mHits: [9, 0, 0, 0], charge: 2 };
+  const plan = planSpringVisit(capped, 100, [{ correct: true, recovered: true }]);
+  assert.equal(plan.chargeGain, 1);
+  assert.deepEqual(plan.training, [{ id: 0, level: 6, hits: 0, gained: 1, power: 42 }]);
 });
 
 test('every expedition offers exactly one spring midway, and choosing it skips a battle', () => {

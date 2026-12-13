@@ -666,6 +666,8 @@ function BattleScreenComponent({
   const coreRuntime = useMemo(() => buildBattleRuntimeCore({
     state: {
       battleMode,
+      starter: stateStarter,
+      pvpStarter2,
       enemy: stateEnemy,
       pvpState: S.pvpState,
       charge: S.charge,
@@ -678,6 +680,8 @@ function BattleScreenComponent({
   }), [
     battleMode,
     stateEnemy,
+    stateStarter,
+    pvpStarter2,
     S.pvpState,
     S.charge,
     S.chargeReady,
@@ -708,9 +712,10 @@ function BattleScreenComponent({
     }
   }, [A]);
   const question = S.q;
+  const enemySkillTurn = S.enemySkillState?.main.turn ?? 0;
   const battlefield = useMemo(() => S.eHp > 0 ? getBattlefieldState(S.enemy?.id, S.battleMode,
-    S.bossTurn, S.enemySkillState?.main.turn, S.bossPhase) : null,
-  [S.enemy?.id, S.battleMode, S.bossTurn, S.enemySkillState?.main.turn, S.bossPhase, S.eHp]);
+    S.bossTurn, enemySkillTurn, S.bossPhase) : null,
+  [S.enemy?.id, S.battleMode, S.bossTurn, enemySkillTurn, S.bossPhase, S.eHp]);
   const bossIntent = useMemo(() => getBossIntent({
     battleMode: S.battleMode,
     enemyId: S.enemy?.id,
@@ -983,9 +988,9 @@ function BattleScreenComponent({
           paused={S.gamePaused}
           lowPerf={!showHeavyFx || UX.lowPerfMode}
           warmSkillId={getCharacterSkillId((activeStarter || starter).id, S.selIdx ?? 0)}
-          warmType={(activeStarter || starter).moves[S.selIdx ?? 0]?.type || starter.type}
+          warmType={moveRuntime[S.selIdx ?? 0]?.effectType ?? starter.type}
           warmEnemySkillId={S.battleMode === 'pvp' || S.eHp <= 0 ? undefined : getEnemySkill(enemy,
-            S.enemySkillState?.main.turn, bossIntent?.charging || bossIntent?.event === 'start_charge').skillId}
+            enemySkillTurn, bossIntent?.charging || bossIntent?.event === 'start_charge').skillId}
           warmEnemyType={enemy.id === 'boss_sword_god' ? 'steel' : enemy.mType}
           warmSubSkillId={isCoopBattle && showEnemySub && S.enemySub && (S.eHpSub ?? 0) > 0
             ? getEnemySkill(S.enemySub, S.enemySkillState?.sub.turn).skillId : undefined}

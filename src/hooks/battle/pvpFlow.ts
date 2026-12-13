@@ -1,4 +1,5 @@
 import { PVP_BALANCE } from '../../data/pvpBalance.ts';
+import { playerEffectType } from '../../utils/skillPresentation.ts';
 import { getLevelMaxHp, getStarterLevelMaxHp, getStarterStageIdx } from '../../utils/playerHp.ts';
 import { isBattleActiveState } from './menuResetGuard.ts';
 import type { EnemyVm } from '../../types/battle';
@@ -355,7 +356,7 @@ export function handlePvpAnswer({
     random: rand,
   });
 
-  const vfxType = move.risky && move.type2 ? move.type2 : move.type;
+  const vfxType = playerEffectType(move);
   const runStrike = () => {
     executePvpStrikeTurn({
       onHit: () => showPvpEffectivenessMessage({ strike, t, setEffMsg, scheduleClear: safeToIfBattleActive }),

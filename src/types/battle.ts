@@ -422,7 +422,8 @@ export type UseBattleActions = {
 
 /** What happened at the review spring. */
 export type SpringResult = {
-  answers: Array<{ correct: boolean; op: string; display: string; answerTimeMs: number; reason: string }>;
+  answers: Array<{ correct: boolean; op: string; display: string; answerTimeMs: number; reason: string; recovered: boolean }>;
+  choice: 'charge' | number | null;
 };
 
 export type UseBattleView = {
